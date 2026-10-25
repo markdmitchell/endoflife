@@ -7,8 +7,9 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 ## [v1.3.1]: October 25, 2026
 
 ### 🔍 SEO, Canonical URL Governance & Crawl Hygiene
+
 - **Universal Canonical Tags**:
-  - Injected explicit `<link rel="canonical" href="...">` tags across every route (`/`, `/about`, `/risk`, `/sources`, `/provenance`, `/contact`, `/privacy`, `/terms`, and `/product/$slug`), eliminating Google Search Console's *"Duplicate without user-selected canonical"* classification.
+  - Injected explicit `<link rel="canonical" href="...">` tags across every route (`/`, `/about`, `/risk`, `/sources`, `/provenance`, `/contact`, `/privacy`, `/terms`, and `/product/$slug`), eliminating Google Search Console's _"Duplicate without user-selected canonical"_ classification.
   - Added matching `og:url` OpenGraph properties across all views.
 - **Product Alias Canonicalization & 301 Redirects**:
   - Implemented `resolveCanonicalSlug` in `src/lib/seo.ts` mapping legacy or vendor-prefixed alias slugs (`microsoft-windows` → `windows`, `microsoft-office` → `office`, `jira-software` → `jira`, `sql-server` → `mssqlserver`, `gke` → `google-kubernetes-engine`, etc.) to their canonical release records.
@@ -27,6 +28,7 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 ## [v1.3.0]: October 23, 2026
 
 ### AI Remediation Priorities & Asset Action Tracking
+
 - Generate advisory remediation priorities on the Risk inventory screen using Lovable AI, with optional business context, anonymized asset labels by default, explicit consent, streaming results, cancellation, and downloadable plans.
 - Save per-asset Planned, In progress, and Remediated statuses to the signed-in user's account. Statuses match the same environment, product, and installed version across reimports; demo changes remain unsaved.
 - Monitor outstanding EOL actions separately from still-reported EOL versions. Self-reported remediation does not verify support or erase observed lifecycle risk.

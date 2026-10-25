@@ -3,7 +3,14 @@ import { prepareRemediationAssets, remediationInput } from "../src/lib/remediati
 import { parseSbom } from "../src/lib/sbom";
 
 describe("AI inventory data minimization", () => {
-  const rows = parseSbom(JSON.stringify({ bomFormat: "CycloneDX", components: [{ name: "nodejs", version: "18.19.0" }] }), [], "private-payments-host").matchedEnvironments;
+  const rows = parseSbom(
+    JSON.stringify({
+      bomFormat: "CycloneDX",
+      components: [{ name: "nodejs", version: "18.19.0" }],
+    }),
+    [],
+    "private-payments-host",
+  ).matchedEnvironments;
   it("excludes asset identities and owner details by default", () => {
     const assets = prepareRemediationAssets(rows, false);
     expect(assets[0]?.asset).toBe("Asset 1");
@@ -18,7 +25,11 @@ describe("AI inventory data minimization", () => {
   });
   it("validates the full provided inventory without silent truncation", () => {
     const asset = prepareRemediationAssets(rows, false)[0];
-    expect(remediationInput.safeParse({ assets: Array(201).fill(asset), context: "" }).success).toBe(false);
-    expect(remediationInput.safeParse({ assets: Array(200).fill(asset), context: "" }).success).toBe(true);
+    expect(
+      remediationInput.safeParse({ assets: Array(201).fill(asset), context: "" }).success,
+    ).toBe(false);
+    expect(
+      remediationInput.safeParse({ assets: Array(200).fill(asset), context: "" }).success,
+    ).toBe(true);
   });
 });

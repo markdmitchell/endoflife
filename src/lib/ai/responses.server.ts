@@ -9,13 +9,20 @@ import {
 
 export function createResponsesCall(
   request: Request,
-  config: { baseURL: string; apiKey: string; model: string; inspectResponse?: (response: Response) => Promise<void> },
+  config: {
+    baseURL: string;
+    apiKey: string;
+    model: string;
+    inspectResponse?: (response: Response) => Promise<void>;
+  },
   messages: ModelMessage[],
   instructions?: string,
 ) {
   const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   let inspected = () => {};
-  const responseInspected = new Promise<void>(resolve => { inspected = resolve; });
+  const responseInspected = new Promise<void>((resolve) => {
+    inspected = resolve;
+  });
   const provider = createOpenAI({
     baseURL: `${config.baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1`,
     apiKey: config.apiKey,
@@ -25,7 +32,9 @@ export function createResponsesCall(
         const response = await runIdFetch.fetch(input, init);
         await config.inspectResponse?.(response);
         return response;
-      } finally { inspected(); }
+      } finally {
+        inspected();
+      }
     },
   });
   const reasoning = config.model !== "openai/chat-latest";
@@ -55,6 +64,9 @@ export function createResponsesCall(
     gateway: runIdFetch,
     result,
     response: () =>
-      withLovableAiGatewayRunIdHeader(result.toUIMessageStreamResponse({ sendReasoning: true }), runIdFetch),
+      withLovableAiGatewayRunIdHeader(
+        result.toUIMessageStreamResponse({ sendReasoning: true }),
+        runIdFetch,
+      ),
   };
 }
