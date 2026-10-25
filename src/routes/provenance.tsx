@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Search, ShieldCheck, Database, BookOpen } from "lucide-react";
@@ -37,8 +38,10 @@ export const Route = createFileRoute("/provenance")({
           "Inspect source lineage, original verification URLs, exact collection timestamps, licensing, and confidence for all catalog decisions.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/provenance") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/provenance")],
   }),
   component: ProvenancePage,
 });

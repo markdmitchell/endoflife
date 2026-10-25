@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Boxes, CalendarClock, Flame, Search, ShieldCheck } from "lucide-react";
@@ -37,8 +38,10 @@ export const Route = createFileRoute("/")({
         content: "Search software releases, support windows, and end-of-life dates.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/")],
   }),
   component: CatalogPage,
 });

@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -30,8 +31,10 @@ export const Route = createFileRoute("/about")({
           "Learn about the mission, origins, and team behind endoflife.tech, the authoritative product lifecycle intelligence platform.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/about") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/about")],
   }),
   component: AboutPage,
 });

@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileText, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
@@ -19,8 +20,10 @@ export const Route = createFileRoute("/terms")({
           "Terms of Service governing the use of endoflife.tech platform, catalog data, APIs, and services.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/terms") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/terms")],
   }),
   component: TermsPage,
 });

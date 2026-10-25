@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, LogOut, ShieldCheck, User } from "lucide-react";
@@ -12,13 +13,16 @@ export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Sign in | endoflife.tech" },
       { name: "description", content: "Sign in to manage lifecycle data and inventory." },
       { property: "og:title", content: "Sign in | endoflife.tech" },
       { property: "og:description", content: "Sign in to manage lifecycle data and inventory." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/auth") },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [canonicalLink("/auth")],
   }),
   component: Auth,
 });

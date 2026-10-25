@@ -161,6 +161,15 @@
   font-size: 0.7rem;
   font-weight: 700;
 }
-@utility status-supported { color: oklch(0.43 0.12 155); background: oklch(0.96 0.04 155); }
-@utility status-approaching_eol { color: oklch(0.52 0.15 75); background: oklch(0.97 0.05 85); }
-@utility status-end_of_life { color: oklch(0.52 0.19 28); background: oklch(0.96 0.035 25); }
+@utility status-supported {
+  color: oklch(0.43 0.12 155);
+  background: oklch(0.96 0.04 155);
+}
+@utility status-approaching_eol {
+  color: oklch(0.52 0.15 75);
+  background: oklch(0.97 0.05 85);
+}
+@utility status-end_of_life {
+  color: oklch(0.52 0.19 28);
+  background: oklch(0.96 0.035 25);
+}

@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { canonicalLink, getCanonicalUrl, resolveCanonicalSlug } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -40,8 +41,9 @@ function displayName(slug?: string) {
 }
 
 function headMeta(slug?: string) {
-  const safeSlug = (slug || "").toLowerCase();
+  const safeSlug = resolveCanonicalSlug(slug || "");
   const name = displayName(safeSlug);
+  const canonicalUrl = getCanonicalUrl(`/product/${safeSlug}`);
   const title =
     safeSlug === "python"
       ? "Python EOL Dates & Support Lifecycle | endoflife.tech"
@@ -57,8 +59,10 @@ function headMeta(slug?: string) {
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: canonicalUrl },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink(`/product/${safeSlug}`)],
   };
 }
 
@@ -170,6 +174,17 @@ function TableStatusBadge({ status }: { status: LifecycleStatus | string }) {
 
 export const Route = createFileRoute("/product/$slug")({
   staticData: { sitemap: true },
+  beforeLoad: ({ params }) => {
+    const raw = params.slug;
+    const canonical = resolveCanonicalSlug(raw);
+    if (raw && raw !== canonical) {
+      throw redirect({
+        to: "/product/$slug",
+        params: { slug: canonical },
+        statusCode: 301,
+      });
+    }
+  },
   head: (ctx) =>
     headMeta(
       ctx?.params?.slug ?? (ctx as { match?: { params?: { slug?: string } } })?.match?.params?.slug,

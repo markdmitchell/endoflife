@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -82,8 +83,10 @@ export const Route = createFileRoute("/risk")({
           "Ingest CycloneDX/SPDX SBOMs, correlate EOL runtimes with CISA KEV exploits, track PCI-DSS 4.0 compliance, and manage risk waivers.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/risk") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/risk")],
   }),
   component: RiskDashboardPage,
 });

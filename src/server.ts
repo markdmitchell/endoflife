@@ -47,6 +47,26 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+
+      // Canonical Hostname: redirect www.endoflife.tech -> endoflife.tech (301)
+      if (url.hostname === "www.endoflife.tech") {
+        url.hostname = "endoflife.tech";
+        return Response.redirect(url.toString(), 301);
+      }
+
+      // Canonical Protocol: redirect http -> https on production
+      const proto = request.headers.get("x-forwarded-proto");
+      if (proto === "http" && url.hostname.endsWith("endoflife.tech")) {
+        url.protocol = "https:";
+        return Response.redirect(url.toString(), 301);
+      }
+
+      // Trailing slash normalization: redirect /product/python/ -> /product/python (301)
+      if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
+        url.pathname = url.pathname.replace(/\/+$/, "");
+        return Response.redirect(url.toString(), 301);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

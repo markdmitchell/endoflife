@@ -43,19 +43,31 @@ export const Route = createFileRoute("/sitemap.xml")({
               },
             },
           });
+          const seenCanonical = new Set<string>();
           const pageSize = 1000;
           for (let offset = 0; ;) {
             const { data, error } = await supabase
               .from("products")
-              .select("slug")
+              .select("slug, release_cycles(id)")
               .order("id")
               .range(offset, offset + pageSize - 1);
             if (error) throw error;
             if (data.length === 0) break;
             for (const row of data) {
+              const canonical = resolveCanonicalSlug(row.slug);
+              // 1. Skip non-canonical aliases (e.g. microsoft-windows -> windows)
+              if (row.slug !== canonical) continue;
+              // 2. Prevent duplicate entries
+              if (seenCanonical.has(canonical)) continue;
+              // 3. Exclude products with 0 release cycles (thin/stub pages that cause soft-404 / duplicates)
+              if (!row.release_cycles || (row.release_cycles as Array<unknown>).length === 0)
+                continue;
+
+              seenCanonical.add(canonical);
+
               const location = router.buildLocation({
                 to: "/product/$slug",
-                params: { slug: row.slug },
+                params: { slug: canonical },
                 search: () => ({}),
                 hash: "",
               });

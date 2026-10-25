@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Lock, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
@@ -19,8 +20,10 @@ export const Route = createFileRoute("/privacy")({
           "Privacy Policy for endoflife.tech. Transparent data protection, minimal telemetry, and zero sale of personal information.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/privacy") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/privacy")],
   }),
   component: PrivacyPage,
 });

@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Database, ExternalLink, Layers, Search, ShieldCheck } from "lucide-react";
@@ -32,8 +33,10 @@ export const Route = createFileRoute("/sources")({
           "Comprehensive directory of all 41 primary APIs, vendor portals, standards (TEA / ECMA-428 CLE), and aggregators powering the database.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/sources") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [canonicalLink("/sources")],
   }),
   component: SourcesPage,
 });

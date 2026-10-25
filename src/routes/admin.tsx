@@ -1,3 +1,4 @@
+import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -45,8 +46,10 @@ export const Route = createFileRoute("/admin")({
         content: "Manage lifecycle sources, records, and enterprise synchronization.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: getCanonicalUrl("/admin") },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [canonicalLink("/admin")],
   }),
   component: AdminPage,
 });
