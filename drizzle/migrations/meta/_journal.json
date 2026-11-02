@@ -43,6 +43,13 @@
       "when": 1793596808813,
       "tag": "0005_proactive_eol_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793596919953,
+      "tag": "0006_validate_alert_monitoring_snapshots",
+      "breakpoints": true
     }
   ]
 }
