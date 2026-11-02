@@ -12,7 +12,7 @@
 
 # Proactive EOL alerts
 
-- [ ] Add private notification preferences and explicit inventory monitoring.
-- [ ] Add milestone evaluation, status and waiver suppression, secure channel delivery, and history.
-- [ ] Schedule daily checks and verify settings, isolation, and delivery behavior.
-- [ ] Email delivery waits on an endoflife.tech sender and supported per-recipient sending.
+- [x] Add private notification preferences and explicit inventory monitoring.
+- [x] Add milestone evaluation, status and waiver suppression, secure channel delivery, and history.
+- [ ] Schedule hourly checks and verify settings, isolation, and delivery behavior.
+- [ ] Live channel delivery needs a real team webhook; email digests need a dedicated sending service and sender setup.
