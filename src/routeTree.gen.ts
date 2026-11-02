@@ -22,6 +22,7 @@ import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiRemediationRouteImport } from './routes/api/remediation'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
+import { Route as ApiPublicJobsEolAlertsRouteImport } from './routes/api/public/jobs/eol-alerts'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +89,11 @@ const ProductSlugRoute = ProductSlugRouteImport.update({
   path: '/product/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsEolAlertsRoute = ApiPublicJobsEolAlertsRouteImport.update({
+  id: '/api/public/jobs/eol-alerts',
+  path: '/api/public/jobs/eol-alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/remediation'
     | '/product/$slug'
+    | '/api/public/jobs/eol-alerts'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/remediation'
     | '/product/$slug'
+    | '/api/public/jobs/eol-alerts'
   id:
     | '__root__'
     | '/'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/remediation'
     | '/product/$slug'
+    | '/api/public/jobs/eol-alerts'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +209,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiRemediationRoute: typeof ApiRemediationRoute
   ProductSlugRoute: typeof ProductSlugRoute
+  ApiPublicJobsEolAlertsRoute: typeof ApiPublicJobsEolAlertsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/eol-alerts': {
+      id: '/api/public/jobs/eol-alerts'
+      path: '/api/public/jobs/eol-alerts'
+      fullPath: '/api/public/jobs/eol-alerts'
+      preLoaderRoute: typeof ApiPublicJobsEolAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,6 +329,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiRemediationRoute: ApiRemediationRoute,
   ProductSlugRoute: ProductSlugRoute,
+  ApiPublicJobsEolAlertsRoute: ApiPublicJobsEolAlertsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
