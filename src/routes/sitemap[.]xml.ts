@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRouterInstance } from "@tanstack/react-start";
+import { resolveCanonicalSlug } from "@/lib/seo";
 import {
   isSitemapRouteIncluded,
   sitemapPathForLocation,

@@ -50,8 +50,9 @@ export function resolveCanonicalSlug(rawSlug: string): string {
   clean = clean.replace(/\/+$/, "").replace(/\.html?$/, "");
 
   // Check alias map
-  if (SLUG_CANONICAL_MAP[clean]) {
-    return SLUG_CANONICAL_MAP[clean];
+  const mapped = SLUG_CANONICAL_MAP[clean];
+  if (mapped) {
+    return mapped;
   }
 
   // Handle redundant "microsoft-" prefix for products that have a non-prefixed canonical entry
@@ -73,7 +74,7 @@ export function resolveCanonicalSlug(rawSlug: string): string {
  * Strips query parameters, hashes, and trailing slashes (except root "/").
  */
 export function getCanonicalUrl(path = "/"): string {
-  const cleanPath = path.split("?")[0]!.split("#")[0]!;
+  const cleanPath = (path.split("?")[0] ?? "").split("#")[0] ?? "";
   if (!cleanPath || cleanPath === "/" || cleanPath === "") {
     return `${SITE_URL}/`;
   }
