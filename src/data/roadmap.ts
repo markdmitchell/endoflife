@@ -74,11 +74,11 @@ export const ROADMAP_PHASES: RoadmapPhase[] = [
         status: "planned",
       },
       {
-        title: "Proactive EOL Alerts (Slack, Teams, Email)",
+        title: "Proactive EOL Alerts (Slack, Teams, Discord)",
         description:
-          "Configurable threshold alerts notifying platform owners 180, 90, and 30 days before any software component in their fleet reaches end of life.",
+          "Saved monitoring preferences, hourly milestone checks, waiver and remediation suppression, secure team webhooks, and delivery history. Email digests remain planned.",
         tag: "Alerts & Webhooks",
-        status: "planned",
+        status: "in-progress",
       },
       {
         title: "Side-by-Side Vendor Support Matrices",

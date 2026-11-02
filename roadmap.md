@@ -14,5 +14,5 @@
 
 - [x] Add private notification preferences and explicit inventory monitoring.
 - [x] Add milestone evaluation, status and waiver suppression, secure channel delivery, and history.
-- [ ] Schedule hourly checks and verify settings, isolation, and delivery behavior.
+- [x] Schedule hourly checks and verify settings, restricted access, deduplication, and delivery behavior with test responses.
 - [ ] Live channel delivery needs a real team webhook; email digests need a dedicated sending service and sender setup.
