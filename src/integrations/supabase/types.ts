@@ -32,6 +32,107 @@ export type Database = {
         }
         Relationships: []
       }
+      alert_deliveries: {
+        Row: {
+          asset_key: string
+          attempted_at: string | null
+          attempts: number
+          channel: string
+          created_at: string
+          delivered_at: string | null
+          eol_date: string
+          error: string | null
+          id: string
+          owner_id: string
+          product: string
+          status: string
+          subscription_id: string
+          threshold_hit: number
+          version: string
+        }
+        Insert: {
+          asset_key: string
+          attempted_at?: string | null
+          attempts?: number
+          channel: string
+          created_at?: string
+          delivered_at?: string | null
+          eol_date: string
+          error?: string | null
+          id?: string
+          owner_id: string
+          product: string
+          status?: string
+          subscription_id: string
+          threshold_hit: number
+          version: string
+        }
+        Update: {
+          asset_key?: string
+          attempted_at?: string | null
+          attempts?: number
+          channel?: string
+          created_at?: string
+          delivered_at?: string | null
+          eol_date?: string
+          error?: string | null
+          id?: string
+          owner_id?: string
+          product?: string
+          status?: string
+          subscription_id?: string
+          threshold_hit?: number
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alert_deliveries_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "alert_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      alert_subscriptions: {
+        Row: {
+          assets: Json
+          channel: string
+          id: string
+          is_active: boolean
+          last_test_at: string | null
+          owner_id: string
+          thresholds: number[]
+          updated_at: string
+          webhook_ciphertext: string
+          webhook_host: string
+        }
+        Insert: {
+          assets?: Json
+          channel?: string
+          id?: string
+          is_active?: boolean
+          last_test_at?: string | null
+          owner_id?: string
+          thresholds?: number[]
+          updated_at?: string
+          webhook_ciphertext: string
+          webhook_host: string
+        }
+        Update: {
+          assets?: Json
+          channel?: string
+          id?: string
+          is_active?: boolean
+          last_test_at?: string | null
+          owner_id?: string
+          thresholds?: number[]
+          updated_at?: string
+          webhook_ciphertext?: string
+          webhook_host?: string
+        }
+        Relationships: []
+      }
       backup_20261005_products: {
         Row: {
           category: string | null
@@ -395,6 +496,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_alert_test: { Args: never; Returns: boolean }
+      claim_eol_alerts: {
+        Args: never
+        Returns: {
+          channel: string
+          delivery_id: string
+          eol_date: string
+          product: string
+          version: string
+          webhook_ciphertext: string
+        }[]
+      }
       get_provenance_sources: {
         Args: never
         Returns: {
