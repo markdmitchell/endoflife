@@ -16,6 +16,7 @@ export const RELEASES: ReleaseNote[] = [
     tagline:
       "Public read-only REST API, persistent enterprise multi-fleet management, automated background synchronization, and CycloneDX 1.5 VEX compliance exports.",
     highlights: [
+      "Side-by-Side Vendor Support Matrices: Compare lifecycle windows, patch SLAs, and commercial bridge horizons across competing OpenJDK, container, Linux, Python, and cloud database distributions at /compare.",
       "Public Read-Only JSON API: High-speed, unauthenticated REST endpoints (/api/v1/products and /api/v1/products/:slug) with CORS, aggressive edge cache headers, cycle timelines, and CISA KEV threat intelligence correlation.",
       "Persistent Multi-Fleet Inventories: Switch between named runtime fleets (Production AWS Core, Staging Kubernetes Cluster, On-Premises Banking Core) or persist custom scanner inventories directly to PostgreSQL and local cache.",
       "Automated Upstream Synchronization: Scheduled cron worker (/api/sync/cron) for regular catalog refreshes from upstream authorities and CISA KEV feeds with deduplication and provenance audit records.",

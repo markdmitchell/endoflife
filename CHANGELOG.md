@@ -8,6 +8,11 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ### 🚀 Public Developer API, Multi-Fleet Inventories & CycloneDX VEX
 
+- **Side-by-Side Vendor Support Matrices (`/compare`) (Phase 2: Marketplace Intel)**:
+  - Added dedicated comparison dashboard at `/compare` for evaluating competing enterprise runtime distributions and commercial support options.
+  - Curated comprehensive matrix across 5 core battlegrounds: OpenJDK distributions (Eclipse Temurin, Amazon Corretto, Azul Zulu, Oracle JDK, Red Hat), container base distros (Alpine, Ubuntu LTS, Debian, Chainguard, Red Hat UBI), enterprise Linux (RHEL, Rocky, AlmaLinux, Oracle Linux), Python extended support bridges (CPython, HeroDevs NES, ActiveState), and cloud managed databases (Community PostgreSQL, AWS Aurora, Google Cloud SQL).
+  - Comparison criteria includes licensing, TCO/pricing models, standard vs. extended (ELS/ESM) support horizons, zero-day CVE turnaround SLAs, TCK and binary compatibility, architecture matrix, key strengths, trade-offs, and best-fit workload verdicts.
+  - Interactive distribution filters, deep-linking with category preselection, markdown export, and contextual deep-links from Risk Dashboard threat modals.
 - **Public Read-Only JSON API (`/api/v1/products` and `/api/v1/products/:slug`)**:
   - Implemented unauthenticated, high-performance REST API endpoints with cross-origin resource sharing (CORS), edge `Cache-Control` headers, and pagination (`limit`, `offset`).
   - Added query filtering by `search`, `category`, `vendor`, and lifecycle `status`.
@@ -27,7 +32,7 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
   - Replaced single CSV export button with an Export Dropdown menu supporting CSV, CycloneDX 1.5 VEX JSON, and Executive Audit Briefs (.md).
   - Added direct download options within the Executive Audit Report dialog.
 - **Automated Test Coverage**:
-  - Added comprehensive test suites: `tests/api-products.test.ts`, `tests/sync.test.ts`, `tests/fleets.test.ts`, and `tests/vex-export.test.ts`, bringing total test count to 70 across 12 suites.
+  - Added comprehensive test suites: `tests/api-products.test.ts`, `tests/sync.test.ts`, `tests/fleets.test.ts`, `tests/vex-export.test.ts`, and `tests/compare.test.ts`, bringing total test count to 103 across 14 suites.
 
 ---
 
