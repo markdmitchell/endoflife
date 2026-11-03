@@ -22,3 +22,10 @@
 - Store user-authored action statuses in a separate owner-scoped record keyed by environment, product, and installed version, so reimported inventories retain progress without applying it to upgraded versions.
 - Keep observed lifecycle risk separate from self-reported action completion; show outstanding EOL actions and still-reported EOL versions independently to avoid claiming verified resolution.
 - Keep demo statuses ephemeral and separate from account-saved statuses; do not persist raw uploads or send tracking updates to AI automatically.
+
+## Proactive alerts
+
+- Store only explicitly opted-in monitoring snapshots and encrypted provider webhook credentials, so uploads remain private by default.
+- Restrict notification destinations to validated official provider hosts and reject redirects, so user-controlled endpoints cannot reach private networks.
+- Evaluate UTC calendar milestones and claim bounded durable delivery batches under service-only functions, so concurrent schedules deduplicate alerts and retry failures.
+- Keep notification preferences on the Risk toolbar and use owner-authenticated server functions for reads, tests, and changes, so webhook tokens never return to the browser.
