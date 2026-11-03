@@ -9,6 +9,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.4.0",
+    badge: "API & Fleet Management",
+    releaseDate: "November 2, 2026",
+    title: "Public Developer API, Multi-Fleet Inventories & CycloneDX VEX",
+    tagline:
+      "Public read-only REST API, persistent enterprise multi-fleet management, automated background synchronization, and CycloneDX 1.5 VEX compliance exports.",
+    highlights: [
+      "Public Read-Only JSON API: High-speed, unauthenticated REST endpoints (/api/v1/products and /api/v1/products/:slug) with CORS, aggressive edge cache headers, cycle timelines, and CISA KEV threat intelligence correlation.",
+      "Persistent Multi-Fleet Inventories: Switch between named runtime fleets (Production AWS Core, Staging Kubernetes Cluster, On-Premises Banking Core) or persist custom scanner inventories directly to PostgreSQL and local cache.",
+      "Automated Upstream Synchronization: Scheduled cron worker (/api/sync/cron) for regular catalog refreshes from upstream authorities and CISA KEV feeds with deduplication and provenance audit records.",
+      "CycloneDX 1.5 VEX & Audit Brief Exports: Machine-readable Vulnerability Exploitability eXchange (VEX) JSON and formatted Markdown executive audit reports reflecting active remediation statuses and approved waivers.",
+    ],
+  },
+  {
     version: "v1.3.0",
     badge: "AI Remediation",
     releaseDate: "October 23, 2026",

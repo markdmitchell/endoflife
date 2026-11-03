@@ -22,6 +22,9 @@ import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiRemediationRouteImport } from './routes/api/remediation'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
+import { Route as ApiSyncCronRouteImport } from './routes/api/sync/cron'
+import { Route as ApiV1ProductsIndexRouteImport } from './routes/api/v1/products/index'
+import { Route as ApiV1ProductsSlugRouteImport } from './routes/api/v1/products/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +91,21 @@ const ProductSlugRoute = ProductSlugRouteImport.update({
   path: '/product/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSyncCronRoute = ApiSyncCronRouteImport.update({
+  id: '/api/sync/cron',
+  path: '/api/sync/cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ProductsIndexRoute = ApiV1ProductsIndexRouteImport.update({
+  id: '/api/v1/products/',
+  path: '/api/v1/products/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ProductsSlugRoute = ApiV1ProductsSlugRouteImport.update({
+  id: '/api/v1/products/$slug',
+  path: '/api/v1/products/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +121,9 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/sync/cron': typeof ApiSyncCronRoute
+  '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/products/': typeof ApiV1ProductsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +139,9 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/sync/cron': typeof ApiSyncCronRoute
+  '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/products': typeof ApiV1ProductsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +158,9 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/api/sync/cron': typeof ApiSyncCronRoute
+  '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/products/': typeof ApiV1ProductsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +178,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/remediation'
     | '/product/$slug'
+    | '/api/sync/cron'
+    | '/api/v1/products/$slug'
+    | '/api/v1/products/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +196,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/remediation'
     | '/product/$slug'
+    | '/api/sync/cron'
+    | '/api/v1/products/$slug'
+    | '/api/v1/products'
   id:
     | '__root__'
     | '/'
@@ -181,6 +214,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/remediation'
     | '/product/$slug'
+    | '/api/sync/cron'
+    | '/api/v1/products/$slug'
+    | '/api/v1/products/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +233,9 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiRemediationRoute: typeof ApiRemediationRoute
   ProductSlugRoute: typeof ProductSlugRoute
+  ApiSyncCronRoute: typeof ApiSyncCronRoute
+  ApiV1ProductsSlugRoute: typeof ApiV1ProductsSlugRoute
+  ApiV1ProductsIndexRoute: typeof ApiV1ProductsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +331,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sync/cron': {
+      id: '/api/sync/cron'
+      path: '/api/sync/cron'
+      fullPath: '/api/sync/cron'
+      preLoaderRoute: typeof ApiSyncCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/products/': {
+      id: '/api/v1/products/'
+      path: '/api/v1/products'
+      fullPath: '/api/v1/products/'
+      preLoaderRoute: typeof ApiV1ProductsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/products/$slug': {
+      id: '/api/v1/products/$slug'
+      path: '/api/v1/products/$slug'
+      fullPath: '/api/v1/products/$slug'
+      preLoaderRoute: typeof ApiV1ProductsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,6 +369,9 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiRemediationRoute: ApiRemediationRoute,
   ProductSlugRoute: ProductSlugRoute,
+  ApiSyncCronRoute: ApiSyncCronRoute,
+  ApiV1ProductsSlugRoute: ApiV1ProductsSlugRoute,
+  ApiV1ProductsIndexRoute: ApiV1ProductsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon,
   AlertTriangle,
+  BookmarkPlus,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -30,10 +31,11 @@ import {
   ShieldCheck,
   Sparkles,
   Ticket,
+  Trash2,
   Upload,
   Workflow,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader, StatusBadge } from "@/components/app-shell";
 import { getCatalog, formatDate, type LifecycleStatus } from "@/lib/catalog";
@@ -47,6 +49,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -69,6 +79,9 @@ import { AiRemediation } from "@/components/ai-remediation";
 import { ActionTrackingSummary } from "@/components/action-tracking-summary";
 import { useActionTracking } from "@/hooks/use-action-tracking";
 import { ACTION_STATUSES, actionKey, actionStatus, isActionStatus } from "@/lib/action-tracking";
+import { PRESET_FLEETS, type FleetInventory } from "@/lib/fleets";
+import { useFleets } from "@/hooks/use-fleets";
+import { generateCycloneDxVex, generateAuditMarkdownReport, downloadFile } from "@/lib/vex-export";
 
 export const Route = createFileRoute("/risk")({
   staticData: { sitemap: true },
@@ -97,128 +110,7 @@ export const Route = createFileRoute("/risk")({
 
 export type RuntimeEnvironment = SbomParsedEnvironment;
 
-const INITIAL_SAMPLE_ENVIRONMENTS: RuntimeEnvironment[] = [
-  {
-    id: "env-1",
-    platform: "Python",
-    version: "3.10",
-    deployment_env: "Data Engine Platform (Legacy)",
-    eol_date: "2026-10-04",
-    lifecycle_phase: "Security Support",
-    days_to_eol: 13,
-    risk_level: "HIGH",
-    target_upgrade_path: "Python 3.12 LTS",
-    migration_status: "Migration Planned",
-    business_owner: "Data Platform Eng",
-    sourceType: "CSV",
-    threatIntel: getThreatIntel("Python", "3.10", false),
-  },
-  {
-    id: "env-2",
-    platform: "Node.js",
-    version: "18",
-    deployment_env: "Frontend Gateway Node-A",
-    eol_date: "2025-04-30",
-    lifecycle_phase: "End of Life",
-    days_to_eol: -509,
-    risk_level: "CRITICAL (EOL)",
-    target_upgrade_path: "Node.js 22 LTS",
-    migration_status: "In Progress",
-    business_owner: "Edge Web Core",
-    sourceType: "CycloneDX",
-    threatIntel: getThreatIntel("Node.js", "18", true),
-  },
-  {
-    id: "env-3",
-    platform: "Node.js",
-    version: "20",
-    deployment_env: "E-Commerce Core Checkout",
-    eol_date: "2026-04-30",
-    lifecycle_phase: "End of Life",
-    days_to_eol: -144,
-    risk_level: "CRITICAL (EOL)",
-    target_upgrade_path: "Node.js 22 LTS",
-    migration_status: "Migration Planned",
-    business_owner: "Checkout Payments",
-    sourceType: "Trivy",
-    threatIntel: getThreatIntel("Node.js", "20", true),
-  },
-  {
-    id: "env-4",
-    platform: "PHP",
-    version: "8.1",
-    deployment_env: "Corporate Public Website (WP)",
-    eol_date: "2025-12-31",
-    lifecycle_phase: "End of Life",
-    days_to_eol: -264,
-    risk_level: "CRITICAL (EOL)",
-    target_upgrade_path: "PHP 8.3 LTS",
-    migration_status: "In Progress",
-    business_owner: "Digital Marketing Tech",
-    sourceType: "CSV",
-    threatIntel: getThreatIntel("PHP", "8.1", true),
-  },
-  {
-    id: "env-5",
-    platform: "Ubuntu",
-    version: "20.04",
-    deployment_env: "Kubernetes Worker Nodes (Cluster 04)",
-    eol_date: "2025-04-02",
-    lifecycle_phase: "End of Life",
-    days_to_eol: -537,
-    risk_level: "CRITICAL (EOL)",
-    target_upgrade_path: "Ubuntu 24.04 LTS (Noble)",
-    migration_status: "Migration Planned",
-    business_owner: "Cloud Platform Ops",
-    sourceType: "SPDX",
-    threatIntel: getThreatIntel("Ubuntu", "20.04", true),
-  },
-  {
-    id: "env-6",
-    platform: "OpenSSL",
-    version: "1.1.1",
-    deployment_env: "Edge Ingress Load Balancer Envoy",
-    eol_date: "2023-09-11",
-    lifecycle_phase: "End of Life",
-    days_to_eol: -1106,
-    risk_level: "CRITICAL (EOL)",
-    target_upgrade_path: "OpenSSL 3.0+ LTS",
-    migration_status: "In Progress",
-    business_owner: "NetOps Security",
-    sourceType: "CycloneDX",
-    threatIntel: getThreatIntel("OpenSSL", "1.1.1", true),
-  },
-  {
-    id: "env-7",
-    platform: ".NET",
-    version: "8.0",
-    deployment_env: "Inventory API Services Cluster",
-    eol_date: "2026-11-10",
-    lifecycle_phase: "Security Support",
-    days_to_eol: 50,
-    risk_level: "HIGH",
-    target_upgrade_path: "Stay on .NET 8.0 LTS",
-    migration_status: "No Action Needed",
-    business_owner: "Supply Chain Services",
-    sourceType: "CSV",
-    threatIntel: getThreatIntel(".NET", "8.0", false),
-  },
-  {
-    id: "env-8",
-    platform: "Python",
-    version: "3.12",
-    deployment_env: "ML Model Training Runner",
-    eol_date: "2028-10-02",
-    lifecycle_phase: "Active Support",
-    days_to_eol: 741,
-    risk_level: "LOW",
-    target_upgrade_path: "Stay on Python 3.12",
-    migration_status: "No Action Needed",
-    business_owner: "AI/ML Infrastructure",
-    sourceType: "CSV",
-    threatIntel: getThreatIntel("Python", "3.12", false),
-  },
-];
+const INITIAL_SAMPLE_ENVIRONMENTS: RuntimeEnvironment[] = PRESET_FLEETS[0]!.environments;
 
 function calculateRiskFromDate(eolDate: string | null): {
   risk_level: "CRITICAL (EOL)" | "HIGH" | "LOW";
@@ -243,10 +135,21 @@ function RiskDashboardPage() {
   const { data: catalog = [] } = useQuery({ queryKey: ["catalog"], queryFn: getCatalog });
   const [activeTab, setActiveTab] = useState<"fleet" | "catalog">("fleet");
   const [environments, setEnvironments] = useState<RuntimeEnvironment[]>(
-    INITIAL_SAMPLE_ENVIRONMENTS,
+    PRESET_FLEETS[0]!.environments,
   );
   const [isSampleData, setIsSampleData] = useState(true);
+
+  const handleSwitchFleet = useCallback((newFleet: FleetInventory) => {
+    setEnvironments(newFleet.environments);
+    setIsSampleData(newFleet.isSample);
+  }, []);
+
+  const fleetManager = useFleets(environments, handleSwitchFleet);
   const tracking = useActionTracking(isSampleData);
+
+  const [showSaveFleetModal, setShowSaveFleetModal] = useState(false);
+  const [saveFleetName, setSaveFleetName] = useState("");
+  const [saveFleetDesc, setSaveFleetDesc] = useState("");
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [query, setQuery] = useState("");
   const [riskFilter, setRiskFilter] = useState("all");
@@ -576,6 +479,34 @@ function RiskDashboardPage() {
     toast.success("Security & compliance risk register exported as CSV.");
   };
 
+  const handleExportVex = () => {
+    const vex = generateCycloneDxVex(
+      fleetManager.selectedFleet.name,
+      filteredEnvironments,
+      tracking.records,
+    );
+    downloadFile(
+      JSON.stringify(vex, null, 2),
+      `cyclonedx-vex-${fleetManager.selectedFleet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`,
+      "application/json",
+    );
+    toast.success("CycloneDX 1.5 VEX JSON exported successfully.");
+  };
+
+  const handleExportAuditReport = () => {
+    const md = generateAuditMarkdownReport(
+      fleetManager.selectedFleet.name,
+      filteredEnvironments,
+      tracking.records,
+    );
+    downloadFile(
+      md,
+      `audit-report-${fleetManager.selectedFleet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`,
+      "text/markdown",
+    );
+    toast.success("Executive Audit Report (.md) exported successfully.");
+  };
+
   const handleDownloadTemplate = () => {
     const templateRows = [
       "deployment_env,platform,version,eol_date,target_upgrade_path,migration_status,business_owner",
@@ -596,8 +527,7 @@ function RiskDashboardPage() {
   };
 
   const handleResetSampleFleet = () => {
-    setEnvironments(INITIAL_SAMPLE_ENVIRONMENTS);
-    setIsSampleData(true);
+    fleetManager.selectFleet(PRESET_FLEETS[0]!.id);
     toast.info("Reset to default enterprise demo fleet.");
   };
 
@@ -710,6 +640,71 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
               className="hidden"
               onChange={handleFileUpload}
             />
+
+            {/* Multi-Fleet Selector */}
+            <div className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs shadow-xs">
+              <Server className="size-3.5 text-primary shrink-0" />
+              <span className="font-semibold text-muted-foreground hidden sm:inline">Fleet:</span>
+              <Select value={fleetManager.selectedFleetId} onValueChange={fleetManager.selectFleet}>
+                <SelectTrigger className="h-7 w-[160px] sm:w-[190px] border-0 bg-transparent text-xs font-semibold focus:ring-0">
+                  <SelectValue placeholder="Select Fleet" />
+                </SelectTrigger>
+                <SelectContent>
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Preset Fleets
+                  </div>
+                  {fleetManager.fleets
+                    .filter((f) => f.isSample)
+                    .map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.name} ({f.environments.length})
+                      </SelectItem>
+                    ))}
+                  {fleetManager.fleets.some((f) => !f.isSample) && (
+                    <>
+                      <div className="mt-1 border-t px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Saved Fleets
+                      </div>
+                      {fleetManager.fleets
+                        .filter((f) => !f.isSample)
+                        .map((f) => (
+                          <SelectItem key={f.id} value={f.id}>
+                            {f.name} ({f.environments.length})
+                          </SelectItem>
+                        ))}
+                    </>
+                  )}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setSaveFleetName(
+                    fleetManager.selectedFleet.name.startsWith("Fleet")
+                      ? fleetManager.selectedFleet.name
+                      : `Fleet - ${fleetManager.selectedFleet.name}`,
+                  );
+                  setShowSaveFleetModal(true);
+                }}
+                title="Save current environment as a new fleet"
+              >
+                <BookmarkPlus className="size-3.5" />
+              </Button>
+              {!fleetManager.selectedFleet.isSample && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-1.5 text-xs text-destructive hover:text-destructive"
+                  onClick={() => fleetManager.deleteCustomFleet(fleetManager.selectedFleet.id)}
+                  title="Delete this custom fleet"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              )}
+            </div>
+
             <Button
               variant="outline"
               size="sm"
@@ -724,9 +719,49 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
             <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
               <Upload className="mr-1.5 size-4" /> Ingest SBOM / CSV
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportCSV}>
-              <Download className="mr-1.5 size-4" /> Export Risk Register
-            </Button>
+
+            {/* Export Dropdown Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Download className="mr-1.5 size-4" /> Export Assets{" "}
+                  <ChevronDown className="ml-1 size-3.5 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="text-xs font-semibold">
+                  Export Compliance Artifacts
+                </DropdownMenuLabel>
+                <DropdownMenuItem onClick={handleExportCSV} className="cursor-pointer">
+                  <FileSpreadsheet className="mr-2 size-4 text-emerald-600" />
+                  <div>
+                    <div className="font-medium text-xs">Risk Register (CSV)</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      Spreadsheet for CMDB & audits
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportVex} className="cursor-pointer">
+                  <FileCode2 className="mr-2 size-4 text-blue-600" />
+                  <div>
+                    <div className="font-medium text-xs">CycloneDX 1.5 VEX (JSON)</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      Machine-readable exploitability
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportAuditReport} className="cursor-pointer">
+                  <FileText className="mr-2 size-4 text-purple-600" />
+                  <div>
+                    <div className="font-medium text-xs">Executive Audit Brief (.md)</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      Compliance summary report
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             {!isSampleData && (
               <Button
                 variant="ghost"
@@ -758,14 +793,14 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
                     variant="outline"
                     className="border-amber-300 bg-amber-50 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300"
                   >
-                    Sample Fleet ({environments.length} Workloads)
+                    Fleet: {fleetManager.selectedFleet.name} ({environments.length} Workloads)
                   </Badge>
                 ) : (
                   <Badge
                     variant="outline"
                     className="border-emerald-300 bg-emerald-50 text-[11px] font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                   >
-                    Custom Imported Fleet ({environments.length} Workloads)
+                    Fleet: {fleetManager.selectedFleet.name} ({environments.length} Workloads)
                   </Badge>
                 )}
               </div>
@@ -2013,11 +2048,17 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
             <span className="text-xs text-muted-foreground">
               Certified compliance audit snapshot
             </span>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowAuditReport(false)}>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={handleExportAuditReport}>
+                <FileText className="mr-1.5 size-4" /> Download Markdown (.md)
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportVex}>
+                <FileCode2 className="mr-1.5 size-4" /> Download CycloneDX VEX
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowAuditReport(false)}>
                 Close
               </Button>
-              <Button onClick={() => window.print()}>
+              <Button size="sm" onClick={() => window.print()}>
                 <Printer className="mr-1.5 size-4" /> Print / Save as PDF
               </Button>
             </div>
@@ -2113,6 +2154,59 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
 
           <DialogFooter>
             <Button onClick={() => setShowConnectorsModal(false)}>Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 6. Save Custom Fleet Modal */}
+      <Dialog open={showSaveFleetModal} onOpenChange={setShowSaveFleetModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Server className="size-5 text-primary" /> Save Current Inventory as Fleet
+            </DialogTitle>
+            <DialogDescription>
+              Name and save your {environments.length} runtime assets as a persistent fleet.{" "}
+              {fleetManager.isAuthenticated
+                ? "Synchronized with your PostgreSQL database account and available across sessions."
+                : "Stored locally in browser storage (sign in to sync across team members)."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">Fleet Name</label>
+              <Input
+                placeholder="e.g. Production AWS Core, Payment Gateway DMZ"
+                value={saveFleetName}
+                onChange={(e) => setSaveFleetName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                Description (Optional)
+              </label>
+              <Textarea
+                placeholder="Add operational scope, cloud account, or cluster context..."
+                value={saveFleetDesc}
+                onChange={(e) => setSaveFleetDesc(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowSaveFleetModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!saveFleetName.trim() || fleetManager.isSyncing}
+              onClick={async () => {
+                if (!saveFleetName.trim()) return;
+                await fleetManager.saveCurrentAsFleet(saveFleetName, saveFleetDesc);
+                setShowSaveFleetModal(false);
+              }}
+            >
+              {fleetManager.isSyncing ? "Saving..." : "Save Fleet"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -380,3 +380,28 @@ export const syncBulkCatalog = createServerFn({ method: "POST" })
 
     return { totalSlugs: allSlugs.length, updatedProducts, updatedCycles };
   });
+
+export const triggerScheduledSync = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        slugs: z.array(z.string()).optional(),
+        maxProducts: z.number().optional(),
+      })
+      .optional()
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: allowed } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!allowed) throw new Error("Administrator access is required.");
+
+    const { runScheduledSync } = await import("./sync.server");
+    return runScheduledSync({
+      slugs: data?.slugs,
+      maxProducts: data?.maxProducts,
+    });
+  });

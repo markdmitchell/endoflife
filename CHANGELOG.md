@@ -4,6 +4,33 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.4.0]: November 2, 2026
+
+### 🚀 Public Developer API, Multi-Fleet Inventories & CycloneDX VEX
+
+- **Public Read-Only JSON API (`/api/v1/products` and `/api/v1/products/:slug`)**:
+  - Implemented unauthenticated, high-performance REST API endpoints with cross-origin resource sharing (CORS), edge `Cache-Control` headers, and pagination (`limit`, `offset`).
+  - Added query filtering by `search`, `category`, `vendor`, and lifecycle `status`.
+  - Added automatic product slug alias resolution (`microsoft-windows` → `windows`, `sql-server` → `mssqlserver`), full release cycle history, CISA KEV correlation, compliance impacts, and recommended LTS target paths.
+- **Persistent Multi-Fleet Inventories (Phase 2: Fleet Management)**:
+  - Added multi-fleet architecture allowing teams to switch between preset environments (_Production AWS Core_, _Staging Kubernetes Cluster_, _On-Premises Banking Core_) or create and name custom fleets.
+  - Built persistence layer storing fleets in `localStorage` for offline exploration and synchronizing with PostgreSQL `environment_inventories` for authenticated enterprise users.
+  - Added fleet switcher dropdown in the Risk toolbar, "Save Current as Fleet" modal, and fleet deletion workflows.
+  - Preserved action tracking statuses across fleet switching, matching user remediation statuses by `[environment, product, installed_version]`.
+- **Automated Upstream Synchronization Schedules (Phase 1: Data Automation)**:
+  - Implemented `/api/sync/cron` endpoint protected by bearer token / cron secret authentication.
+  - Built synchronization engine querying upstream release authorities and the live CISA Known Exploited Vulnerabilities catalog.
+  - Implemented cycle diffing, deduplication against known product aliases, provenance audit logging, and automated updates to `data_sources.last_synced_at`.
+- **CycloneDX 1.5 VEX & Executive Audit Report Exports (Phase 1: Risk & Compliance)**:
+  - Built `src/lib/vex-export.ts` generating standardized **CycloneDX 1.5 VEX (Vulnerability Exploitability eXchange)** JSON with dynamic exploitability state mapping (`exploitable`, `in_triage`, `resolved`, `false_positive` for formal waivers).
+  - Built formatted Markdown executive compliance report generator summarizing fleet metrics, PCI-DSS 4.0 Requirement 6.3.2 exposures, and waiver registers.
+  - Replaced single CSV export button with an Export Dropdown menu supporting CSV, CycloneDX 1.5 VEX JSON, and Executive Audit Briefs (.md).
+  - Added direct download options within the Executive Audit Report dialog.
+- **Automated Test Coverage**:
+  - Added comprehensive test suites: `tests/api-products.test.ts`, `tests/sync.test.ts`, `tests/fleets.test.ts`, and `tests/vex-export.test.ts`, bringing total test count to 70 across 12 suites.
+
+---
+
 ## [v1.3.1]: October 25, 2026
 
 ### 🔍 SEO, Canonical URL Governance & Crawl Hygiene
