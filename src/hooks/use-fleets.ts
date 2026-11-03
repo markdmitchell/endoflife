@@ -175,6 +175,11 @@ export function useFleets(
 
       // 2. Delete from cloud if authenticated
       if (userId) {
+        try {
+          await supabase.from("fleets").delete().eq("owner_id", userId).eq("name", target.name);
+        } catch {
+          // Ignore
+        }
         await supabase
           .from("environment_inventories")
           .delete()
@@ -193,12 +198,38 @@ export function useFleets(
     [fleets, onSwitchFleet, userId],
   );
 
+  const renameFleet = useCallback(
+    async (fleetId: string, newName: string, newDescription?: string) => {
+      const target = fleets.find((f) => f.id === fleetId);
+      if (!target || target.isSample) {
+        toast.error("Preset fleets cannot be renamed.");
+        return;
+      }
+      const updated: FleetInventory = {
+        ...target,
+        name: newName.trim(),
+        description: newDescription !== undefined ? newDescription.trim() : target.description,
+        updatedAt: new Date().toISOString(),
+      };
+      const updatedLocal = saveFleetLocally(updated);
+      setLocalFleets(updatedLocal);
+
+      if (userId) {
+        await syncFleetToSupabase(updated, userId);
+      }
+      onSwitchFleet(updated);
+      toast.success(`Fleet renamed to "${updated.name}".`);
+    },
+    [fleets, onSwitchFleet, userId],
+  );
+
   return {
     fleets,
     selectedFleet,
     selectedFleetId,
     selectFleet,
     saveCurrentAsFleet,
+    renameFleet,
     deleteCustomFleet,
     isSyncing,
     isAuthenticated: Boolean(userId),

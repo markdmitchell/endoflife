@@ -50,6 +50,13 @@
       "when": 1793596919953,
       "tag": "0006_validate_alert_monitoring_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793610000000,
+      "tag": "0007_persistent_multi_fleets",
+      "breakpoints": true
     }
   ]
 }

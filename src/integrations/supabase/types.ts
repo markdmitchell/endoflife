@@ -316,6 +316,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      fleets: {
+        Row: {
+          created_at: string;
+          description: string;
+          environment_tag: "production" | "staging" | "development" | "core" | "custom";
+          environments: Json;
+          id: string;
+          name: string;
+          owner_id: string;
+          source_type: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          description?: string;
+          environment_tag?: "production" | "staging" | "development" | "core" | "custom";
+          environments?: Json;
+          id?: string;
+          name: string;
+          owner_id?: string;
+          source_type?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string;
+          environment_tag?: "production" | "staging" | "development" | "core" | "custom";
+          environments?: Json;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          source_type?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       inventory_action_status: {
         Row: {
           asset_key: string;

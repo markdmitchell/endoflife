@@ -1,11 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach } from "vitest";
 import {
   COMPARISON_CATEGORIES,
   getComparisonCategory,
+  findComparisonCategoryForProduct,
   type ComparisonCategory,
 } from "@/data/comparisons";
+import {
+  updateFleetAssetTarget,
+  applyFleetTargetOverrides,
+  loadTargetOverrides,
+  PRESET_FLEETS,
+} from "@/lib/fleets";
+import { actionKey } from "@/lib/action-tracking";
+
+// Mock localStorage for node environment
+const localStorageMock = (() => {
+  let store: Record<string, string> = {};
+  return {
+    getItem: (key: string) => store[key] || null,
+    setItem: (key: string, value: string) => {
+      store[key] = value.toString();
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
+  };
+})();
+
+Object.defineProperty(globalThis, "window", {
+  value: { localStorage: localStorageMock },
+  writable: true,
+});
 
 describe("Side-by-Side Vendor Support Matrices Data", () => {
+  beforeEach(() => {
+    localStorageMock.clear();
+  });
   it("contains all core enterprise comparison categories", () => {
     const categoryIds = COMPARISON_CATEGORIES.map((c) => c.id);
     expect(categoryIds).toContain("openjdk");
@@ -23,6 +56,16 @@ describe("Side-by-Side Vendor Support Matrices Data", () => {
 
     const invalid = getComparisonCategory("non-existent-category");
     expect(invalid).toBeUndefined();
+  });
+
+  it("maps product platforms to comparison categories correctly", () => {
+    expect(findComparisonCategoryForProduct("OpenJDK")?.id).toBe("openjdk");
+    expect(findComparisonCategoryForProduct("Adoptium Temurin")?.id).toBe("openjdk");
+    expect(findComparisonCategoryForProduct("Ubuntu")?.id).toBe("enterprise-linux");
+    expect(findComparisonCategoryForProduct("Alpine Linux")?.id).toBe("containers");
+    expect(findComparisonCategoryForProduct("Python 3.10")?.id).toBe("python-runtimes");
+    expect(findComparisonCategoryForProduct("PostgreSQL")?.id).toBe("cloud-databases");
+    expect(findComparisonCategoryForProduct("UnknownPlatform123")).toBeUndefined();
   });
 
   it("validates OpenJDK distributions have TCK compliance, patch SLAs, and supported cycles", () => {
@@ -85,5 +128,31 @@ describe("Side-by-Side Vendor Support Matrices Data", () => {
         }
       }
     }
+  });
+
+  it("updates fleet asset target and persists Planned status in migration workflow", () => {
+    const sampleEnv = PRESET_FLEETS[0]!.environments[0]!;
+    const targetUpgrade = "Python 3.13 LTS (Temurin Compatible)";
+
+    // Apply target update
+    updateFleetAssetTarget(
+      PRESET_FLEETS[0]!.name,
+      sampleEnv.deployment_env,
+      sampleEnv.platform,
+      sampleEnv.version,
+      targetUpgrade,
+    );
+
+    // Verify overrides loaded
+    const overrides = loadTargetOverrides();
+    const key = actionKey(sampleEnv);
+    expect(overrides[key]).toBeDefined();
+    expect(overrides[key]?.target_upgrade_path).toBe(targetUpgrade);
+    expect(overrides[key]?.migration_status).toBe("Migration Planned");
+
+    // Verify applying overrides to environments
+    const updated = applyFleetTargetOverrides([sampleEnv]);
+    expect(updated[0]?.target_upgrade_path).toBe(targetUpgrade);
+    expect(updated[0]?.migration_status).toBe("Migration Planned");
   });
 });

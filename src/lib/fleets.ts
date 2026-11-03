@@ -1,11 +1,13 @@
 import { getThreatIntel } from "@/lib/threat-intel";
 import type { SbomParsedEnvironment } from "@/lib/sbom";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 
 export interface FleetInventory {
   id: string;
   name: string;
   description?: string;
+  environmentTag?: "production" | "staging" | "development" | "core" | "custom";
   sourceType: "Sample" | "CycloneDX" | "SPDX" | "CSV" | "Custom";
   isSample: boolean;
   createdAt: string;
@@ -378,14 +380,32 @@ export function deleteFleetLocally(fleetId: string): FleetInventory[] {
 }
 
 /**
- * Sync fleet environments to Supabase environment_inventories table
+ * Sync fleet environments to Supabase fleets and environment_inventories tables
  */
 export async function syncFleetToSupabase(
   fleet: FleetInventory,
   ownerId: string,
 ): Promise<{ success: boolean; count: number; error?: string }> {
   try {
-    // First remove previous records for this environment and owner
+    // 1. Upsert into dedicated fleets table
+    try {
+      await supabase.from("fleets").upsert(
+        {
+          owner_id: ownerId,
+          name: fleet.name,
+          description: fleet.description ?? "",
+          environment_tag: fleet.environmentTag ?? "production",
+          source_type: fleet.sourceType ?? "Custom",
+          environments: fleet.environments as unknown as Json,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "owner_id,name" },
+      );
+    } catch {
+      // Best-effort if table migration is pending
+    }
+
+    // 2. Also keep environment_inventories in sync for relational queries / scheduled alert jobs
     await supabase
       .from("environment_inventories")
       .delete()
@@ -427,10 +447,38 @@ export async function syncFleetToSupabase(
 }
 
 /**
- * Fetch user saved fleets from Supabase environment_inventories
+ * Fetch user saved fleets from Supabase fleets and environment_inventories
  */
 export async function fetchSupabaseFleets(ownerId: string): Promise<FleetInventory[]> {
   try {
+    // 1. Try querying dedicated fleets table
+    try {
+      const { data: fleetRows, error: fleetErr } = await supabase
+        .from("fleets")
+        .select("*")
+        .eq("owner_id", ownerId)
+        .order("updated_at", { ascending: false });
+
+      if (!fleetErr && fleetRows && fleetRows.length > 0) {
+        return fleetRows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          description: row.description,
+          environmentTag: row.environment_tag as FleetInventory["environmentTag"],
+          sourceType: (row.source_type as FleetInventory["sourceType"]) || "Custom",
+          isSample: false,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          environments: (Array.isArray(row.environments)
+            ? row.environments
+            : []) as SbomParsedEnvironment[],
+        }));
+      }
+    } catch {
+      // Fall through to environment_inventories
+    }
+
+    // 2. Fallback to grouping environment_inventories
     const { data, error } = await supabase
       .from("environment_inventories")
       .select("*")
@@ -494,6 +542,7 @@ export async function fetchSupabaseFleets(ownerId: string): Promise<FleetInvento
         id: `cloud-fleet-${encodeURIComponent(envName)}`,
         name: envName,
         description: `Persisted cloud inventory with ${rows.length} software workloads.`,
+        environmentTag: "production",
         sourceType: "Custom",
         isSample: false,
         createdAt: firstRow.created_at,
@@ -506,4 +555,127 @@ export async function fetchSupabaseFleets(ownerId: string): Promise<FleetInvento
   } catch {
     return [];
   }
+}
+
+export const TARGET_OVERRIDES_KEY = "endoflife_fleet_target_overrides_v1";
+
+export function loadTargetOverrides(): Record<
+  string,
+  { target_upgrade_path: string; migration_status: string }
+> {
+  if (typeof window === "undefined" || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(TARGET_OVERRIDES_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Updates an asset's migration target path and marks it as Planned in local/demo storage.
+ */
+export function updateFleetAssetTarget(
+  fleetIdOrName: string,
+  assetEnv: string,
+  assetPlatform: string,
+  assetVersion: string,
+  targetUpgradePath: string,
+): void {
+  const key = JSON.stringify([
+    assetEnv.trim(),
+    assetPlatform.trim().toLowerCase(),
+    assetVersion.trim(),
+  ]);
+
+  if (typeof window !== "undefined" && window.localStorage) {
+    // 1. Save to demo action tracking
+    try {
+      const demoKey = "endoflife_action_status_demo_v1";
+      const existingDemo = JSON.parse(window.localStorage.getItem(demoKey) || "{}");
+      existingDemo[key] = {
+        status: "Planned",
+        updatedAt: new Date().toISOString(),
+      };
+      window.localStorage.setItem(demoKey, JSON.stringify(existingDemo));
+    } catch {
+      // ignore
+    }
+
+    // 2. Save to target overrides
+    try {
+      const overrides = loadTargetOverrides();
+      overrides[key] = {
+        target_upgrade_path: targetUpgradePath,
+        migration_status: "Migration Planned",
+      };
+      window.localStorage.setItem(TARGET_OVERRIDES_KEY, JSON.stringify(overrides));
+    } catch {
+      // ignore
+    }
+
+    // 3. Update saved local fleets if any match
+    try {
+      const localFleets = loadLocalFleets();
+      let updatedAny = false;
+      const updatedFleets = localFleets.map((fleet) => {
+        if (
+          !fleetIdOrName ||
+          fleet.id === fleetIdOrName ||
+          fleet.name.toLowerCase() === fleetIdOrName.toLowerCase()
+        ) {
+          const envs = fleet.environments.map((env) => {
+            if (
+              (!assetEnv || env.deployment_env.toLowerCase() === assetEnv.toLowerCase()) &&
+              env.platform.toLowerCase() === assetPlatform.toLowerCase() &&
+              env.version.toLowerCase() === assetVersion.toLowerCase()
+            ) {
+              updatedAny = true;
+              return {
+                ...env,
+                target_upgrade_path: targetUpgradePath,
+                migration_status: "Migration Planned",
+              };
+            }
+            return env;
+          });
+          return { ...fleet, environments: envs, updatedAt: new Date().toISOString() };
+        }
+        return fleet;
+      });
+
+      if (updatedAny) {
+        saveLocalFleets(updatedFleets);
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Applies target path and status overrides to environment lists.
+ */
+export function applyFleetTargetOverrides(
+  environments: SbomParsedEnvironment[],
+): SbomParsedEnvironment[] {
+  const overrides = loadTargetOverrides();
+  if (Object.keys(overrides).length === 0) return environments;
+
+  return environments.map((env) => {
+    const key = JSON.stringify([
+      env.deployment_env.trim(),
+      env.platform.trim().toLowerCase(),
+      env.version.trim(),
+    ]);
+    const override = overrides[key];
+    if (override) {
+      return {
+        ...env,
+        target_upgrade_path: override.target_upgrade_path,
+        migration_status: override.migration_status,
+      };
+    }
+    return env;
+  });
 }

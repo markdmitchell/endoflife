@@ -1004,3 +1004,66 @@ export const COMPARISON_CATEGORIES: ComparisonCategory[] = [
 export function getComparisonCategory(categoryId: string): ComparisonCategory | undefined {
   return COMPARISON_CATEGORIES.find((c) => c.id === categoryId);
 }
+
+/**
+ * Maps a platform/product name (e.g. "OpenJDK", "Ubuntu", "Python", "PostgreSQL", "Alpine")
+ * to its corresponding comparison matrix category.
+ */
+export function findComparisonCategoryForProduct(
+  platformOrProduct: string,
+): ComparisonCategory | undefined {
+  const query = platformOrProduct.toLowerCase().trim();
+  if (
+    query.includes("java") ||
+    query.includes("jdk") ||
+    query.includes("temurin") ||
+    query.includes("corretto") ||
+    query.includes("zulu") ||
+    query.includes("jvm")
+  ) {
+    return getComparisonCategory("openjdk");
+  }
+  if (
+    query.includes("alpine") ||
+    query.includes("container") ||
+    query.includes("docker") ||
+    query.includes("chainguard") ||
+    query.includes("wolfi") ||
+    query.includes("distroless") ||
+    query.includes("ubi")
+  ) {
+    return getComparisonCategory("containers");
+  }
+  if (
+    query.includes("ubuntu") ||
+    query.includes("debian") ||
+    query.includes("rhel") ||
+    query.includes("red hat") ||
+    query.includes("centos") ||
+    query.includes("rocky") ||
+    query.includes("almalinux") ||
+    query.includes("amazon linux") ||
+    query.includes("linux")
+  ) {
+    return getComparisonCategory("enterprise-linux");
+  }
+  if (
+    query.includes("python") ||
+    query.includes("cpython") ||
+    query.includes("pypy") ||
+    query.includes("conda")
+  ) {
+    return getComparisonCategory("python-runtimes");
+  }
+  if (
+    query.includes("postgres") ||
+    query.includes("mysql") ||
+    query.includes("mariadb") ||
+    query.includes("aurora") ||
+    query.includes("database") ||
+    query.includes("sql")
+  ) {
+    return getComparisonCategory("cloud-databases");
+  }
+  return undefined;
+}

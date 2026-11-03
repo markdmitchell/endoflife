@@ -9,10 +9,22 @@ import {
 } from "@/lib/action-tracking";
 import type { SbomParsedEnvironment } from "@/lib/sbom";
 
+const DEMO_KEY = "endoflife_action_status_demo_v1";
+
+function loadDemoRecords(): ActionRecords {
+  if (typeof window === "undefined" || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(DEMO_KEY);
+    return raw ? (JSON.parse(raw) as ActionRecords) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function useActionTracking(isSampleData: boolean) {
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [saved, setSaved] = useState<ActionRecords>({});
-  const [demo, setDemo] = useState<ActionRecords>({});
+  const [demo, setDemo] = useState<ActionRecords>(loadDemoRecords);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -70,7 +82,17 @@ export function useActionTracking(isSampleData: boolean) {
     if (locks.current.has(key)) return;
     const record = { status, updatedAt: new Date().toISOString() };
     if (isSampleData) {
-      setDemo((previous) => ({ ...previous, [key]: record }));
+      setDemo((previous) => {
+        const next = { ...previous, [key]: record };
+        if (typeof window !== "undefined" && window.localStorage) {
+          try {
+            window.localStorage.setItem(DEMO_KEY, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+        }
+        return next;
+      });
       return;
     }
     if (!ownerId || loading || error) return;

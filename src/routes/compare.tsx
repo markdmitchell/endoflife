@@ -2,6 +2,7 @@ import { canonicalLink, getCanonicalUrl } from "@/lib/seo";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  ArrowRight,
   Check,
   CheckCircle2,
   Clock3,
@@ -11,13 +12,13 @@ import {
   Flame,
   HelpCircle,
   Info,
-  Layers,
   Scale,
   Server,
   Shield,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Workflow,
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -29,14 +30,21 @@ import {
   COMPARISON_CATEGORIES,
   getComparisonCategory,
   type MatrixVendor,
+  type MatrixVersionCycle,
 } from "@/data/comparisons";
 import { downloadFile } from "@/lib/vex-export";
+import { updateFleetAssetTarget } from "@/lib/fleets";
 
 export const Route = createFileRoute("/compare")({
   staticData: { sitemap: true },
   validateSearch: (search: Record<string, unknown>) => ({
     category: typeof search["category"] === "string" ? search["category"] : "openjdk",
     highlight: typeof search["highlight"] === "string" ? search["highlight"] : undefined,
+    fromFleet: typeof search["fromFleet"] === "string" ? search["fromFleet"] : undefined,
+    assetEnv: typeof search["assetEnv"] === "string" ? search["assetEnv"] : undefined,
+    assetPlatform:
+      typeof search["assetPlatform"] === "string" ? search["assetPlatform"] : undefined,
+    assetVersion: typeof search["assetVersion"] === "string" ? search["assetVersion"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -76,6 +84,8 @@ function ComparePage() {
     activeCategory.vendors.map((v) => v.id),
   );
 
+  const inMigrationMode = Boolean(search.assetPlatform || search.assetEnv);
+
   // Sync selected vendor IDs when category changes
   const handleCategoryChange = (newCatId: string) => {
     const cat = getComparisonCategory(newCatId);
@@ -83,7 +93,31 @@ function ComparePage() {
     setSelectedVendorIds(cat.vendors.map((v) => v.id));
     void navigate({
       to: "/compare",
-      search: { category: newCatId, highlight: undefined },
+      search: {
+        category: newCatId,
+        highlight: undefined,
+        fromFleet: search.fromFleet,
+        assetEnv: search.assetEnv,
+        assetPlatform: search.assetPlatform,
+        assetVersion: search.assetVersion,
+      },
+    });
+  };
+
+  const handleSelectMigrationTarget = (vendor: MatrixVendor, cycle: MatrixVersionCycle) => {
+    const targetPath = `${vendor.name} (${cycle.version})`;
+    updateFleetAssetTarget(
+      search.fromFleet || "",
+      search.assetEnv || "",
+      search.assetPlatform || "",
+      search.assetVersion || "",
+      targetPath,
+    );
+    toast.success(`Migration target set to "${targetPath}" and marked as Planned.`, {
+      description: `Target updated for ${search.assetPlatform ?? "workload"} in ${search.assetEnv ?? "fleet"}.`,
+    });
+    void navigate({
+      to: "/risk",
     });
   };
 
@@ -191,6 +225,58 @@ function ComparePage() {
           </div>
         }
       />
+
+      {/* Fleet Migration Context Banner */}
+      {inMigrationMode && (
+        <div className="rounded-xl border border-primary/30 bg-primary/10 p-4 shadow-xs">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-primary/20 p-2 text-primary shrink-0 mt-0.5">
+                <Workflow className="size-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                    Active Fleet Migration Assessment
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="border-primary/40 bg-card text-[10px] text-primary"
+                  >
+                    In Progress
+                  </Badge>
+                </div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Evaluating LTS migration targets for{" "}
+                  <span className="font-mono underline decoration-primary font-bold">
+                    {search.assetPlatform || "Asset"} {search.assetVersion || ""}
+                  </span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Workload:{" "}
+                  <span className="font-semibold text-foreground">
+                    {search.assetEnv || "Production"}
+                  </span>
+                  {search.fromFleet && (
+                    <>
+                      {" "}
+                      &bull; Fleet:{" "}
+                      <span className="font-semibold text-foreground">{search.fromFleet}</span>
+                    </>
+                  )}
+                  . Click <strong>"Select as Target"</strong> on any distribution below to record
+                  your target version and mark the workload as Planned.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/risk">Cancel &amp; Return to Fleet</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Category Navigation Pills */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border/80 pb-3">
@@ -312,6 +398,21 @@ function ComparePage() {
                       >
                         Official Portal <ExternalLink className="size-2.5" />
                       </a>
+                      {inMigrationMode && vendor.supportedVersions.length > 0 && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            handleSelectMigrationTarget(
+                              vendor,
+                              vendor.supportedVersions[vendor.supportedVersions.length - 1]!,
+                            )
+                          }
+                          className="w-full text-xs mt-2 border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary font-medium h-7"
+                        >
+                          Select {vendor.name.split(" ")[0]} Target
+                        </Button>
+                      )}
                     </div>
                   </th>
                 );
@@ -540,51 +641,142 @@ function ComparePage() {
                 )}
               </div>
 
-              <div className="space-y-2">
-                {vendor.supportedVersions.map((cycle) => {
-                  const badgeVariant: "default" | "secondary" | "destructive" | "outline" =
-                    "outline";
-                  let badgeText = "Supported";
-                  let badgeClass =
-                    "border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
-
-                  if (cycle.lifecycleStatus === "end_of_life") {
-                    badgeClass =
-                      "border-rose-300 bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300";
-                    badgeText = "End of Life";
-                  } else if (cycle.lifecycleStatus === "approaching_eol") {
-                    badgeClass =
-                      "border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
-                    badgeText = "Approaching EOL";
-                  } else if (cycle.lifecycleStatus === "extended") {
-                    badgeClass =
-                      "border-purple-300 bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300";
-                    badgeText = "Extended (ELS)";
-                  }
-
-                  return (
-                    <div
-                      key={cycle.version}
-                      className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 p-2 text-xs"
-                    >
-                      <div>
-                        <span className="font-semibold text-foreground">{cycle.version}</span>
-                        <div className="text-[10px] text-muted-foreground">
-                          EOL: {cycle.eolDate}
-                          {cycle.extendedUntil ? ` (ELS: ${cycle.extendedUntil})` : ""}
-                        </div>
-                      </div>
-                      <Badge variant={badgeVariant} className={`text-[10px] ${badgeClass}`}>
-                        {badgeText}
-                      </Badge>
-                    </div>
-                  );
-                })}
+              <div className="space-y-2.5">
+                {vendor.supportedVersions.map((cycle) => (
+                  <VisualSupportTimeline
+                    key={cycle.version}
+                    cycle={cycle}
+                    vendor={vendor}
+                    inMigrationMode={inMigrationMode}
+                    onSelectTarget={handleSelectMigrationTarget}
+                  />
+                ))}
               </div>
             </div>
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function VisualSupportTimeline({
+  cycle,
+  vendor,
+  inMigrationMode,
+  onSelectTarget,
+}: {
+  cycle: MatrixVersionCycle;
+  vendor: MatrixVendor;
+  inMigrationMode: boolean;
+  onSelectTarget: (vendor: MatrixVendor, cycle: MatrixVersionCycle) => void;
+}) {
+  const isEol = cycle.lifecycleStatus === "end_of_life";
+  const isApproaching = cycle.lifecycleStatus === "approaching_eol";
+  const isExtended = cycle.lifecycleStatus === "extended";
+
+  let statusBadgeClass =
+    "border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
+  let statusText = "Active GA";
+
+  if (isEol) {
+    statusBadgeClass =
+      "border-rose-300 bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300";
+    statusText = "End of Life";
+  } else if (isApproaching) {
+    statusBadgeClass =
+      "border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+    statusText = "Approaching EOL";
+  } else if (isExtended) {
+    statusBadgeClass =
+      "border-purple-300 bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300";
+    statusText = "Extended (ELS)";
+  }
+
+  return (
+    <div className="rounded-lg border border-border/70 bg-card/60 p-3 text-xs space-y-2.5 transition-all hover:border-primary/40 hover:bg-card">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-sm text-foreground">{cycle.version}</span>
+          <Badge variant="outline" className={`text-[10px] ${statusBadgeClass}`}>
+            {statusText}
+          </Badge>
+        </div>
+        {inMigrationMode ? (
+          <Button
+            size="sm"
+            onClick={() => onSelectTarget(vendor, cycle)}
+            className="h-7 text-[11px] font-semibold bg-primary text-primary-foreground hover:bg-primary/90 px-2.5 shadow-xs"
+          >
+            Select Target <Check className="ml-1 size-3" />
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            asChild
+            className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground"
+          >
+            <Link to="/risk">
+              Fleet <ArrowRight className="ml-1 size-2.5" />
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      {/* Segmented Support Timeline Bar */}
+      <div className="space-y-1">
+        <div className="h-2 w-full rounded-full bg-muted overflow-hidden flex">
+          {isEol ? (
+            <div className="h-full w-full bg-rose-500" title="End of Life / Unsupported" />
+          ) : isExtended ? (
+            <>
+              <div className="h-full w-[45%] bg-emerald-500/80" title="Standard GA (Concluded)" />
+              <div className="h-full w-[15%] bg-amber-500/80" title="Maintenance Transition" />
+              <div
+                className="h-full w-[40%] bg-purple-600 animate-pulse"
+                title="Active Commercial Extended Support (ELS)"
+              />
+            </>
+          ) : isApproaching ? (
+            <>
+              <div className="h-full w-[60%] bg-emerald-500" title="General Availability" />
+              <div className="h-full w-[30%] bg-amber-500" title="Approaching EOL (< 12 Mo)" />
+              <div className="h-full w-[10%] bg-rose-400" title="Upcoming Hard EOL" />
+            </>
+          ) : (
+            <>
+              <div className="h-full w-[80%] bg-emerald-500" title="Active GA Support" />
+              <div
+                className="h-full w-[20%] bg-emerald-300 dark:bg-emerald-700"
+                title="Maintenance Window"
+              />
+            </>
+          )}
+        </div>
+
+        {/* Milestone Labels */}
+        <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+          <span className="flex items-center gap-1">
+            <Clock3 className="size-3 text-muted-foreground" />
+            Standard EOL: <strong className="text-foreground">{cycle.eolDate}</strong>
+          </span>
+          {cycle.extendedUntil ? (
+            <span className="flex items-center gap-1 text-purple-700 dark:text-purple-400 font-medium">
+              <Shield className="size-3 text-purple-600" />
+              ELS: <strong>{cycle.extendedUntil}</strong>
+            </span>
+          ) : (
+            <span>No ELS Bridge</span>
+          )}
+        </div>
+      </div>
+
+      {cycle.notes && (
+        <p className="text-[11px] text-muted-foreground italic border-t border-border/40 pt-1.5 leading-snug">
+          {cycle.notes}
+        </p>
+      )}
     </div>
   );
 }

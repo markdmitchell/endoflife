@@ -9,6 +9,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.4.1",
+    badge: "Fleet & Decision Engine Workflow",
+    releaseDate: "November 3, 2026",
+    title: "Connected Multi-Fleet Migration Workflow & Visual Support Timelines",
+    tagline:
+      "Deep workflow linking fleet inventory risk in SecOps with side-by-side vendor support matrices, visual lifecycle bars, and 1-click migration target selection.",
+    highlights: [
+      "Continuous Fleet Migration Workflow: 1-click 'Explore Alternatives' buttons in the Risk inventory table rows directly launch /compare with pre-filtered software categories and workload context.",
+      "Visual Support Timelines: Interactive segmented timeline bars across vendor release cycles displaying Active GA, Approaching EOL, Commercial Extended Support (ELS), and End of Life with exact milestone dates.",
+      "1-Click Target Selection & Action Tracking: Selecting an LTS migration target in /compare automatically updates the asset's upgrade path in the fleet and records the remediation status as 'Planned'.",
+      "Persistent Multi-Fleet PostgreSQL Schema: Added dedicated public.fleets database table with Row-Level Security (RLS), environment tagging (production, staging, development, core), and seamless offline cache fallback.",
+    ],
+  },
+  {
     version: "v1.4.0",
     badge: "API & Fleet Management",
     releaseDate: "November 2, 2026",

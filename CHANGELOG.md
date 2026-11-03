@@ -4,6 +4,27 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.4.1]: November 3, 2026
+
+### 🔄 Connected Multi-Fleet Migration Workflow & Visual Support Timelines
+
+- **Continuous Fleet-to-Matrix Migration Workflow**:
+  - Embedded "Explore Alternatives" and "Matrix" action buttons directly within the Risk inventory table rows and Threat Intelligence modal footers.
+  - Clicking any workload automatically transitions to `/compare` with the appropriate category pre-selected and pre-populated with workload context (`fromFleet`, `assetEnv`, `assetPlatform`, `assetVersion`).
+  - Added an active assessment banner on `/compare` identifying the workload under evaluation and enabling easy cancellation back to the active fleet.
+- **Visual Support Timelines (`VisualSupportTimeline`)**:
+  - Added interactive segmented timeline bars visualizing Active GA (emerald), Approaching EOL (amber), Commercial Extended Support / ELS (purple), and End of Life (rose) across distribution release cycles.
+  - Integrated milestone callouts with standard EOL and extended support cutoffs.
+- **1-Click Target Selection & Action Tracking**:
+  - Added "Select as Target" buttons on distribution cycles in `/compare`.
+  - Selecting a target runtime automatically updates the workload's target upgrade path in the fleet and marks the remediation status as `Planned`.
+  - Demo actions and fleet target overrides persist across sessions in local storage while honoring user privacy.
+- **Persistent Multi-Fleet PostgreSQL Schema & RLS**:
+  - Added Drizzle migration `0007_persistent_multi_fleets.sql` provisioning the `public.fleets` table with owner-scoped Row-Level Security (`"Owners manage fleets"`).
+  - Added support for environment tagging (`production`, `staging`, `development`, `core`, `custom`) and fleet renaming workflows.
+
+---
+
 ## [v1.4.0]: November 2, 2026
 
 ### 🚀 Public Developer API, Multi-Fleet Inventories & CycloneDX VEX
