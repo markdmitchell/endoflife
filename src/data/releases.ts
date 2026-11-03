@@ -9,6 +9,19 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.4.2",
+    badge: "Executive Briefs & Roadmap Sync",
+    releaseDate: "November 3, 2026",
+    title: "Executive PDF Audit Briefs & Synchronized Public Roadmap",
+    tagline:
+      "One-click printable executive audit briefs with supply chain health grades (A–F), signed compliance attestations, and synchronized in-app roadmap.",
+    highlights: [
+      "Executive PDF Audit Briefs: Print-optimized, branded compliance briefs with fleet risk grades (A through F), exposure urgency breakdown, regulatory checklists (PCI-DSS 4.0, NIST SP 800-53, ISO 27001), active risk waivers, and official auditor sign-off attestations.",
+      "Export Dropdown Integration: Added 1-click 'Executive Audit Brief (PDF)' option to the Risk toolbar and audit modal.",
+      "Synchronized In-App Roadmap: Updated roadmap phases and item statuses to reflect delivered capabilities (Public REST API, CycloneDX VEX, Multi-Fleet Inventories, Vendor Support Matrices) with 'Shipped' and 'In Flight' badges.",
+    ],
+  },
+  {
     version: "v1.4.1",
     badge: "Fleet & Decision Engine Workflow",
     releaseDate: "November 3, 2026",

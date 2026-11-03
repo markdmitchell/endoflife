@@ -89,13 +89,16 @@ export function RoadmapModal({
 
           {ROADMAP_PHASES.map((phase) => {
             const isActive = phase.status === "active";
+            const isCompleted = phase.status === "completed";
             return (
               <section
                 key={phase.phase}
                 className={`rounded-xl border p-5 transition-colors ${
-                  isActive
-                    ? "border-primary/40 bg-primary/[0.02] shadow-xs"
-                    : "border-border/80 bg-card/40"
+                  isCompleted
+                    ? "border-emerald-500/30 bg-emerald-500/[0.02]"
+                    : isActive
+                      ? "border-primary/40 bg-primary/[0.02] shadow-xs"
+                      : "border-border/80 bg-card/40"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
@@ -111,12 +114,21 @@ export function RoadmapModal({
                       <Clock className="size-3" />
                       {phase.timeline}
                     </span>
-                    <Badge
-                      variant={isActive ? "default" : "secondary"}
-                      className="text-[10px] uppercase tracking-wider font-semibold"
-                    >
-                      {phase.badge}
-                    </Badge>
+                    {isCompleted ? (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] uppercase tracking-wider font-bold border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      >
+                        {phase.badge}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant={isActive ? "default" : "secondary"}
+                        className="text-[10px] uppercase tracking-wider font-semibold"
+                      >
+                        {phase.badge}
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
@@ -128,20 +140,34 @@ export function RoadmapModal({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                          {item.status === "in-progress" ? (
-                            <CircleDashed className="size-3 text-amber-500 animate-spin" />
+                          {item.status === "completed" ? (
+                            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          ) : item.status === "in-progress" ? (
+                            <CircleDashed className="size-3.5 text-amber-500 animate-spin shrink-0" />
                           ) : item.status === "planned" ? (
-                            <CheckCircle2 className="size-3 text-muted-foreground" />
+                            <Clock className="size-3.5 text-muted-foreground shrink-0" />
                           ) : (
-                            <Sparkles className="size-3 text-primary" />
+                            <Sparkles className="size-3.5 text-primary shrink-0" />
                           )}
-                          {item.title}
+                          <span>{item.title}</span>
                         </h4>
-                        {item.tag && (
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            {item.tag}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {item.status === "completed" && (
+                            <span className="rounded border border-emerald-500/30 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+                              Shipped
+                            </span>
+                          )}
+                          {item.status === "in-progress" && (
+                            <span className="rounded border border-amber-500/30 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:bg-amber-950/80 dark:text-amber-300">
+                              In Flight
+                            </span>
+                          )}
+                          {item.tag && (
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              {item.tag}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                         {item.description}

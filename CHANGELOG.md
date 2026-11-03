@@ -4,6 +4,20 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.4.2]: November 3, 2026
+
+### 📑 Executive PDF Audit Briefs & Synchronized Public Roadmap
+
+- **Executive PDF Audit Briefs (`src/lib/audit-pdf.ts`)**:
+  - Implemented one-click, branded, print-ready Executive Supply Chain & EOL Audit Briefs formatted for CISOs, compliance officers, and external auditors (PCI QSA, SOC 2, ISO 27001).
+  - Added overall **Fleet Risk Grade (A through F)** calculation evaluating compliance percentage, un-waivered EOL count, and active CISA KEV exploits.
+  - Included 30/60/90/180-day exposure urgency forecast, regulatory compliance checklist (PCI-DSS 4.0 Requirement 6.3.3, NIST SP 800-53 SA-22, ISO 27001 Control A.8.8), formal risk acceptance register, and auditor sign-off with attestation checkboxes.
+  - Added direct **"Executive Audit Brief (PDF)"** action to the Risk toolbar Export Dropdown and the audit modal footer.
+- **Synchronized In-App Roadmap Display**:
+  - Updated `src/data/roadmap.ts` and `src/components/roadmap-modal.tsx` to reflect delivered milestones: Phase 1 marked as "Delivered", Phase 2 active sprint with "Shipped" and "In Flight" badges for the Public REST API, CycloneDX VEX, Persistent Multi-Fleet Inventories, and Side-by-Side Support Matrices.
+
+---
+
 ## [v1.4.1]: November 3, 2026
 
 ### 🔄 Connected Multi-Fleet Migration Workflow & Visual Support Timelines
