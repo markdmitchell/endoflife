@@ -57,6 +57,13 @@
       "when": 1793610000000,
       "tag": "0007_persistent_multi_fleets",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795912800000,
+      "tag": "0008_fleet_ingest_tokens",
+      "breakpoints": true
     }
   ]
 }

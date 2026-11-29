@@ -29,7 +29,7 @@ describe("endoflife-check CLI Gate", () => {
   it("prints version and exits with 0 on --version", async () => {
     const res = await runCli(["--version"]);
     expect(res.code).toBe(0);
-    expect(res.stdout).toContain("endoflife-check v1.3.0");
+    expect(res.stdout).toContain("endoflife-check v1.5.0");
   });
 
   it("fails with exit code 1 when no file argument is passed", async () => {
@@ -107,6 +107,33 @@ describe("endoflife-check CLI Gate", () => {
       expect(parsed.components[0].status).toBe("END_OF_LIFE");
     } finally {
       if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+    }
+  });
+
+  it("audits Dockerfiles directly and writes Markdown summary when --github-summary is passed", async () => {
+    const tempDockerfile = path.join(os.tmpdir(), `Dockerfile-${Date.now()}`);
+    const tempSummary = path.join(os.tmpdir(), `gh-summary-${Date.now()}.md`);
+    fs.writeFileSync(tempDockerfile, "FROM node:22-alpine3.22\n", "utf8");
+
+    try {
+      const res = await new Promise<{ code: number; stdout: string }>((resolve) => {
+        execFile(
+          process.execPath,
+          [cliPath, tempDockerfile, "--min-days", "30", "--github-summary"],
+          { env: { ...process.env, GITHUB_STEP_SUMMARY: tempSummary } },
+          (error, stdout) => {
+            resolve({ code: error ? ((error.code as number) ?? 1) : 0, stdout });
+          },
+        );
+      });
+      expect(res.code).toBe(0);
+      expect(res.stdout).toContain("GATE PASSED");
+      const summaryMd = fs.readFileSync(tempSummary, "utf8");
+      expect(summaryMd).toContain("GATE PASSED");
+      expect(summaryMd).toContain("Dockerfile");
+    } finally {
+      if (fs.existsSync(tempDockerfile)) fs.unlinkSync(tempDockerfile);
+      if (fs.existsSync(tempSummary)) fs.unlinkSync(tempSummary);
     }
   });
 });

@@ -7,6 +7,7 @@ import {
   deleteFleetLocally,
   syncFleetToSupabase,
   fetchSupabaseFleets,
+  getFleetsTableClient,
   type FleetInventory,
 } from "@/lib/fleets";
 import type { SbomParsedEnvironment } from "@/lib/sbom";
@@ -176,7 +177,8 @@ export function useFleets(
       // 2. Delete from cloud if authenticated
       if (userId) {
         try {
-          await (supabase.from as unknown as (table: string) => any)("fleets")
+          await getFleetsTableClient()
+            .from("fleets")
             .delete()
             .eq("owner_id", userId)
             .eq("name", target.name);

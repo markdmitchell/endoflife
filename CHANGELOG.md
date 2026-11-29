@@ -4,6 +4,26 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.5.0]: November 28, 2026
+
+### 🛡️ CI/CD Quality Gate, Predictive EOL Cadence Engine & Cloud/CMDB Connectors
+
+- **CI/CD Quality Gate & GitHub Action (`src/lib/cicd-audit.ts`, `/api/v1/audit`, `action.yml`, `bin/endoflife-check.js`)**:
+  - Shipped stateless `POST /api/v1/audit` endpoint, upgraded `endoflife-check` CLI v1.5.0, and root composite GitHub Action (`action.yml`).
+  - Added native manifest parsing for `package.json`, multi-stage `Dockerfile` (`FROM` base runtimes and OS codename tags), `requirements.txt`, `go.mod`, CycloneDX, SPDX, Trivy, and Syft.
+  - Added configurable `--min-days <N>` EOL horizon enforcement, CISA KEV blocking, `$GITHUB_STEP_SUMMARY` Markdown reports, and an interactive **CI/CD Gate Modal** (`src/components/cicd-gate-modal.tsx`) with live simulator on `/risk`.
+- **Predictive EOL Cadence Engine (`src/lib/predictive-eol.ts`)**:
+  - Implemented statistical cadence analysis across historical release cycles, automatically separating LTS / even-major / Ubuntu `.04` tracks from interim/standard tracks.
+  - Added non-conflated advisory forecast badges (`Est. YYYY-MM-DD`) with confidence tiers (`High`, `Moderate`, `Low`), variance windows, and cadence predictability pills on Product detail pages and `/api/v1/products/:slug`.
+- **Direct Cloud & ITSM CMDB Connectors (`src/lib/cloud-connectors.ts`, `/api/v1/fleets/ingest`)**:
+  - Added auto-detecting parsers for **AWS Systems Manager (`AWS:Application`)**, **Azure Resource Graph**, **Google Cloud Asset Inventory (`OSInventory`)**, **ServiceNow CMDB (`cmdb_ci_spkg`)**, and **Jira Assets (`objectEntries`)**.
+  - Provisioned `public.fleet_ingest_tokens` (`drizzle/migrations/0008_fleet_ingest_tokens.sql`) with owner-scoped RLS and SHA-256 token hashing (plaintext secrets shown once, never stored) powering `POST /api/v1/fleets/ingest` and the **Cloud & CMDB Sync Modal** (`src/components/cloud-connectors-modal.tsx`).
+- **Executive PDF Audit Brief Enhancements & Roadmap Synchronization**:
+  - Added deterministic snapshot attestation fingerprints (`EOL-ATTEST-*`), HTML entity sanitization, and expired/expiring waiver badges (`EXPIRED`, `EXPIRING SOON`) to `src/lib/audit-pdf.ts`.
+  - Synchronized `src/data/roadmap.ts` across Phases 1, 2, and 3 to reflect all delivered capabilities.
+
+---
+
 ## [v1.4.3]: November 28, 2026
 
 ### 🎨 Software Brand Logos with Logo.dev & Simple Icons Support

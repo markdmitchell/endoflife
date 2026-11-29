@@ -146,8 +146,32 @@ export function generateCycloneDxVex(
         response = ["update"];
       }
 
-      for (const cve of env.threatIntel.knownExploitedCves) {
-        const severity = cve.cvss >= 9 ? "critical" : cve.cvss >= 7 ? "high" : "medium";
+      const legacyCves = (
+        env.threatIntel as unknown as {
+          topCves?: Array<{
+            cveId: string;
+            summary: string;
+            cvssScore?: number;
+            severity?: string;
+          }>;
+        }
+      ).topCves;
+      const cveItems = Array.isArray(env.threatIntel.knownExploitedCves)
+        ? env.threatIntel.knownExploitedCves.map((c) => ({
+            cveId: c.cveId,
+            summary: c.summary,
+            score: c.cvss,
+          }))
+        : Array.isArray(legacyCves)
+          ? legacyCves.map((c) => ({
+              cveId: c.cveId,
+              summary: c.summary,
+              score: c.cvssScore ?? 7.5,
+            }))
+          : [];
+
+      for (const cve of cveItems) {
+        const severity = cve.score >= 9 ? "critical" : cve.score >= 7 ? "high" : "medium";
         vulnerabilities.push({
           "bom-ref": `vex-${cve.cveId}-${env.id}`,
           id: cve.cveId,
@@ -158,7 +182,7 @@ export function generateCycloneDxVex(
           ratings: [
             {
               severity,
-              score: cve.cvss,
+              score: cve.score,
               method: "CVSSv3",
             },
           ],

@@ -1,7 +1,55 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getThreatIntel } from "@/lib/threat-intel";
 import type { SbomParsedEnvironment } from "@/lib/sbom";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+
+interface FleetsTableSchema {
+  public: {
+    Tables: {
+      fleets: {
+        Row: {
+          id: string;
+          owner_id: string;
+          name: string;
+          description: string;
+          environment_tag: "production" | "staging" | "development" | "core" | "custom";
+          source_type: string;
+          environments: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          name: string;
+          description?: string;
+          environment_tag?: string;
+          source_type?: string;
+          environments?: Json;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          description?: string;
+          environment_tag?: string;
+          source_type?: string;
+          environments?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+}
+
+export function getFleetsTableClient(): SupabaseClient<FleetsTableSchema> {
+  return supabase as unknown as SupabaseClient<FleetsTableSchema>;
+}
 
 export interface FleetInventory {
   id: string;
@@ -389,18 +437,20 @@ export async function syncFleetToSupabase(
   try {
     // 1. Upsert into dedicated fleets table
     try {
-      await (supabase.from as unknown as (table: string) => any)("fleets").upsert(
-        {
-          owner_id: ownerId,
-          name: fleet.name,
-          description: fleet.description ?? "",
-          environment_tag: fleet.environmentTag ?? "production",
-          source_type: fleet.sourceType ?? "Custom",
-          environments: fleet.environments as unknown as Json,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "owner_id,name" },
-      );
+      await getFleetsTableClient()
+        .from("fleets")
+        .upsert(
+          {
+            owner_id: ownerId,
+            name: fleet.name,
+            description: fleet.description ?? "",
+            environment_tag: fleet.environmentTag ?? "production",
+            source_type: fleet.sourceType ?? "Custom",
+            environments: fleet.environments as unknown as Json,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "owner_id,name" },
+        );
     } catch {
       // Best-effort if table migration is pending
     }
@@ -453,16 +503,16 @@ export async function fetchSupabaseFleets(ownerId: string): Promise<FleetInvento
   try {
     // 1. Try querying dedicated fleets table
     try {
-      const { data: fleetRows, error: fleetErr } = await (
-        supabase.from as unknown as (table: string) => any
-      )("fleets")
+      const { data: fleetRows, error: fleetErr } = await getFleetsTableClient()
+        .from("fleets")
         .select("*")
         .eq("owner_id", ownerId)
         .order("updated_at", { ascending: false });
 
       if (!fleetErr && fleetRows && fleetRows.length > 0) {
         return (fleetRows as Array<Record<string, unknown>>).map((row): FleetInventory => {
-          const envTag = row["environment_tag"] as FleetInventory["environmentTag"] | null | undefined;
+          const envTag = row["environment_tag"] as
+            FleetInventory["environmentTag"] | null | undefined;
           const desc = typeof row["description"] === "string" ? row["description"] : undefined;
           return {
             id: String(row["id"] ?? ""),

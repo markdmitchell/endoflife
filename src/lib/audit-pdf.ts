@@ -147,6 +147,48 @@ export function calculateFleetRiskGrade(
   };
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Generates a deterministic attestation reference ID from the fleet snapshot
+ * so printed PDF briefs carry an auditable integrity fingerprint.
+ */
+export function computeAuditAttestationId(
+  fleetName: string,
+  environments: SbomParsedEnvironment[],
+  records: ActionRecords = {},
+): string {
+  const canonical = JSON.stringify({
+    fleetName,
+    items: environments.map((e) => ({
+      env: e.deployment_env,
+      pkg: e.platform,
+      ver: e.version,
+      eol: e.eol_date,
+      waiver: e.riskAccepted?.expiresAt ?? null,
+      act: actionStatus(e, records),
+    })),
+  });
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < canonical.length; i++) {
+    const ch = canonical.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const part1 = (h1 >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  const part2 = (h2 >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  return `EOL-ATTEST-${part1.slice(0, 4)}-${part2.slice(0, 4)}`;
+}
+
 /**
  * Generates print-ready HTML for the Executive PDF Audit Brief
  */
@@ -156,6 +198,8 @@ export function generateExecutiveAuditHtml(
   records: ActionRecords = {},
 ): string {
   const summary = calculateFleetRiskGrade(environments, records);
+  const attestationId = computeAuditAttestationId(fleetName, environments, records);
+  const safeFleetName = escapeHtml(fleetName);
   const generatedDate = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -534,9 +578,10 @@ export function generateExecutiveAuditHtml(
       </div>
     </div>
     <div class="report-meta">
-      <div>Fleet Scope: <strong>${fleetName}</strong></div>
+      <div>Fleet Scope: <strong>${safeFleetName}</strong></div>
       <div>Audit Date: <strong>${generatedDate}</strong></div>
       <div>Audit Standard: <strong>PCI-DSS 4.0 / NIST SP 800-53</strong></div>
+      <div>Attestation ID: <strong>${attestationId}</strong></div>
     </div>
   </div>
 
@@ -709,15 +754,26 @@ export function generateExecutiveAuditHtml(
       </thead>
       <tbody>
         ${activeWaiverList
-          .map(
-            (w) => `<tr>
-          <td><strong>${w.deployment_env}</strong></td>
-          <td>${w.platform} ${w.version}</td>
-          <td>${w.riskAccepted?.approvedBy || "SecOps / CISO"}</td>
-          <td><code>${w.riskAccepted?.expiresAt || "2027-06-30"}</code></td>
-          <td><em>${w.riskAccepted?.compensatingControl || "Isolated network VPC; OWASP CRS WAF rules deployed."}</em></td>
-        </tr>`,
-          )
+          .map((w) => {
+            const expStr = w.riskAccepted?.expiresAt || "2027-06-30";
+            const expMs = new Date(`${expStr}T00:00:00Z`).getTime();
+            const daysLeft = Number.isNaN(expMs)
+              ? 365
+              : Math.ceil((expMs - Date.now()) / 86_400_000);
+            const expiryBadge =
+              daysLeft < 0
+                ? ' <span class="badge badge-critical">EXPIRED</span>'
+                : daysLeft <= 30
+                  ? ' <span class="badge badge-high">EXPIRING SOON</span>'
+                  : "";
+            return `<tr>
+          <td><strong>${escapeHtml(w.deployment_env)}</strong></td>
+          <td>${escapeHtml(w.platform)} ${escapeHtml(w.version)}</td>
+          <td>${escapeHtml(w.riskAccepted?.approvedBy || "SecOps / CISO")}</td>
+          <td><code>${escapeHtml(expStr)}</code>${expiryBadge}</td>
+          <td><em>${escapeHtml(w.riskAccepted?.compensatingControl || "Isolated network VPC; OWASP CRS WAF rules deployed.")}</em></td>
+        </tr>`;
+          })
           .join("")}
       </tbody>
     </table>`
@@ -758,7 +814,7 @@ export function generateExecutiveAuditHtml(
   </div>
 
   <div class="footer">
-    Compiled programmatically by endoflife.tech Enterprise SecOps. Cryptographic verification &amp; SBOM telemetry source: ${fleetName}.
+    Compiled programmatically by endoflife.tech Enterprise SecOps (${attestationId}). Cryptographic verification &amp; SBOM telemetry source: ${safeFleetName}.
   </div>
 
 </body>

@@ -54,15 +54,15 @@ export const ROADMAP_PHASES: RoadmapPhase[] = [
   },
   {
     phase: "Phase 2",
-    timeline: "Current Sprint (v1.4 – v1.5)",
-    theme: "Fleet Management & Decision Intelligence",
-    badge: "Active",
-    status: "active",
+    timeline: "Delivered (v1.4 – v1.5)",
+    theme: "Fleet Management, Executive Reporting & Brand Intelligence",
+    badge: "Delivered",
+    status: "completed",
     items: [
       {
         title: "Software Bill of Materials (SBOM) Ingestion",
         description:
-          "Drag-and-drop parsing for CycloneDX JSON, SPDX JSON, Trivy, and CMDB CSV inventories with instant container and cluster risk evaluation.",
+          "Drag-and-drop parsing for CycloneDX JSON, SPDX JSON, Trivy, Syft, and CMDB CSV inventories with instant container and cluster risk evaluation.",
         tag: "Cybersecurity",
         status: "completed",
       },
@@ -90,39 +90,46 @@ export const ROADMAP_PHASES: RoadmapPhase[] = [
       {
         title: "Executive PDF Audit Briefs & Compliance Attestation",
         description:
-          "One-click branded executive audit summaries with supply chain health grades (A–F), EOL exposure breakdown, waiver registers, and signed auditor attestations.",
+          "One-click branded executive audit summaries with supply chain health grades (A–F), EOL exposure breakdown, waiver expiration alerts, cryptographic attestation IDs, and auditor sign-off.",
         tag: "Executive Reporting",
-        status: "in-progress",
+        status: "completed",
+      },
+      {
+        title: "Software Brand Logo Intelligence (Logo.dev & Simple Icons)",
+        description:
+          "Multi-tier vendor and runtime brand attribution across Catalog, Product, Matrix, and Risk views with zero-latency monogram fallbacks.",
+        tag: "Brand UX",
+        status: "completed",
       },
     ],
   },
   {
     phase: "Phase 3",
-    timeline: "Months 4–6",
-    theme: "Advanced Intelligence & Enterprise Connectors",
-    badge: "Future Vision",
-    status: "upcoming",
+    timeline: "Current Sprint (v1.5+)",
+    theme: "DevSecOps Gates, Predictive AI & Cloud Connectors",
+    badge: "Active",
+    status: "active",
     items: [
       {
-        title: "CI/CD Quality Gate & Automated Scanner (GitHub Action / CLI)",
+        title: "CI/CD Quality Gate & GitHub Action (/api/v1/audit)",
         description:
-          "Official GitHub Action (`endoflife-checker-action`) and CLI exit codes auditing dependencies against /api/v1/products to stop unsupported packages in pull requests.",
+          "Composite GitHub Action, CLI v1.5 (`endoflife-check`), and `/api/v1/audit` gate auditing package.json, Dockerfile, requirements.txt, go.mod, and SBOMs with configurable `--min-days` thresholds.",
         tag: "DevSecOps",
-        status: "planned",
+        status: "completed",
       },
       {
         title: "Predictive EOL Cadence Engine",
         description:
-          "Statistical modeling evaluating historical support durations and vendor cadences to forecast likely EOL dates before official deprecation announcements.",
+          "Statistical cadence modeling evaluating historical LTS and standard support windows to forecast advisory EOL dates with confidence scores before official vendor announcements.",
         tag: "Predictive AI",
-        status: "exploring",
+        status: "completed",
       },
       {
-        title: "Bi-directional ITSM / CMDB Synchronization",
+        title: "Direct Cloud & CMDB Push Connectors (/api/v1/fleets/ingest)",
         description:
-          "Enterprise connectors to automatically ingest runtime packages directly from AWS Systems Manager, Azure Resource Graph, ServiceNow, and Jira Assets.",
+          "Native parsers and SHA-256 token-authenticated push ingestion for AWS Systems Manager, Azure Resource Graph, GCP Cloud Asset Inventory, ServiceNow CMDB, and Jira Assets.",
         tag: "Enterprise Integrations",
-        status: "exploring",
+        status: "completed",
       },
       {
         title: "ECMA-428 CLE Compliance Validator",

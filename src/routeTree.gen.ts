@@ -24,7 +24,9 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiRemediationRouteImport } from './routes/api/remediation'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiSyncCronRouteImport } from './routes/api/sync/cron'
+import { Route as ApiV1AuditRouteImport } from './routes/api/v1/audit'
 import { Route as ApiPublicJobsEolAlertsRouteImport } from './routes/api/public/jobs/eol-alerts'
+import { Route as ApiV1FleetsIngestRouteImport } from './routes/api/v1/fleets/ingest'
 import { Route as ApiV1ProductsIndexRouteImport } from './routes/api/v1/products/index'
 import { Route as ApiV1ProductsSlugRouteImport } from './routes/api/v1/products/$slug'
 
@@ -103,9 +105,19 @@ const ApiSyncCronRoute = ApiSyncCronRouteImport.update({
   path: '/api/sync/cron',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AuditRoute = ApiV1AuditRouteImport.update({
+  id: '/api/v1/audit',
+  path: '/api/v1/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsEolAlertsRoute = ApiPublicJobsEolAlertsRouteImport.update({
   id: '/api/public/jobs/eol-alerts',
   path: '/api/public/jobs/eol-alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1FleetsIngestRoute = ApiV1FleetsIngestRouteImport.update({
+  id: '/api/v1/fleets/ingest',
+  path: '/api/v1/fleets/ingest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1ProductsIndexRoute = ApiV1ProductsIndexRouteImport.update({
@@ -135,7 +147,9 @@ export interface FileRoutesByFullPath {
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
   '/api/sync/cron': typeof ApiSyncCronRoute
+  '/api/v1/audit': typeof ApiV1AuditRoute
   '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
+  '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
 }
@@ -155,7 +169,9 @@ export interface FileRoutesByTo {
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
   '/api/sync/cron': typeof ApiSyncCronRoute
+  '/api/v1/audit': typeof ApiV1AuditRoute
   '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
+  '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/products': typeof ApiV1ProductsIndexRoute
 }
@@ -176,7 +192,9 @@ export interface FileRoutesById {
   '/api/remediation': typeof ApiRemediationRoute
   '/product/$slug': typeof ProductSlugRoute
   '/api/sync/cron': typeof ApiSyncCronRoute
+  '/api/v1/audit': typeof ApiV1AuditRoute
   '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
+  '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
 }
@@ -198,7 +216,9 @@ export interface FileRouteTypes {
     | '/api/remediation'
     | '/product/$slug'
     | '/api/sync/cron'
+    | '/api/v1/audit'
     | '/api/public/jobs/eol-alerts'
+    | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
     | '/api/v1/products/'
   fileRoutesByTo: FileRoutesByTo
@@ -218,7 +238,9 @@ export interface FileRouteTypes {
     | '/api/remediation'
     | '/product/$slug'
     | '/api/sync/cron'
+    | '/api/v1/audit'
     | '/api/public/jobs/eol-alerts'
+    | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
     | '/api/v1/products'
   id:
@@ -238,7 +260,9 @@ export interface FileRouteTypes {
     | '/api/remediation'
     | '/product/$slug'
     | '/api/sync/cron'
+    | '/api/v1/audit'
     | '/api/public/jobs/eol-alerts'
+    | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
     | '/api/v1/products/'
   fileRoutesById: FileRoutesById
@@ -259,7 +283,9 @@ export interface RootRouteChildren {
   ApiRemediationRoute: typeof ApiRemediationRoute
   ProductSlugRoute: typeof ProductSlugRoute
   ApiSyncCronRoute: typeof ApiSyncCronRoute
+  ApiV1AuditRoute: typeof ApiV1AuditRoute
   ApiPublicJobsEolAlertsRoute: typeof ApiPublicJobsEolAlertsRoute
+  ApiV1FleetsIngestRoute: typeof ApiV1FleetsIngestRoute
   ApiV1ProductsSlugRoute: typeof ApiV1ProductsSlugRoute
   ApiV1ProductsIndexRoute: typeof ApiV1ProductsIndexRoute
 }
@@ -371,11 +397,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSyncCronRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/audit': {
+      id: '/api/v1/audit'
+      path: '/api/v1/audit'
+      fullPath: '/api/v1/audit'
+      preLoaderRoute: typeof ApiV1AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/eol-alerts': {
       id: '/api/public/jobs/eol-alerts'
       path: '/api/public/jobs/eol-alerts'
       fullPath: '/api/public/jobs/eol-alerts'
       preLoaderRoute: typeof ApiPublicJobsEolAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/fleets/ingest': {
+      id: '/api/v1/fleets/ingest'
+      path: '/api/v1/fleets/ingest'
+      fullPath: '/api/v1/fleets/ingest'
+      preLoaderRoute: typeof ApiV1FleetsIngestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/products/': {
@@ -411,7 +451,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRemediationRoute: ApiRemediationRoute,
   ProductSlugRoute: ProductSlugRoute,
   ApiSyncCronRoute: ApiSyncCronRoute,
+  ApiV1AuditRoute: ApiV1AuditRoute,
   ApiPublicJobsEolAlertsRoute: ApiPublicJobsEolAlertsRoute,
+  ApiV1FleetsIngestRoute: ApiV1FleetsIngestRoute,
   ApiV1ProductsSlugRoute: ApiV1ProductsSlugRoute,
   ApiV1ProductsIndexRoute: ApiV1ProductsIndexRoute,
 }

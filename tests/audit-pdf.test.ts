@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateFleetRiskGrade,
+  computeAuditAttestationId,
   generateExecutiveAuditHtml,
   printOrSaveAuditPdf,
 } from "@/lib/audit-pdf";
@@ -151,9 +152,26 @@ describe("Executive PDF Audit Brief Engine", () => {
     expect(html).toContain("Lead SecOps / Compliance Auditor Signature");
     expect(html).toContain("VP Engineering / CISO Approval");
 
-    // Contains risk grade stamp
+    // Contains risk grade stamp and deterministic attestation ID
     expect(html).toContain("grade-stamp");
     expect(html).toContain("D");
+    expect(html).toContain(computeAuditAttestationId("Production AWS Fleet", mockEnvironments));
+  });
+
+  it("flags expired risk waivers clearly in the printed brief", () => {
+    const expiredFleet: SbomParsedEnvironment[] = [
+      {
+        ...mockEnvironments[2]!,
+        riskAccepted: {
+          approvedBy: "SecOps",
+          expiresAt: "2024-01-01",
+          compensatingControl: "WAF",
+          acceptedAt: "2023-06-01",
+        },
+      },
+    ];
+    const html = generateExecutiveAuditHtml("Expired Waiver Fleet", expiredFleet);
+    expect(html).toContain("EXPIRED");
   });
 
   it("handles printOrSaveAuditPdf in node/window environment safely", () => {

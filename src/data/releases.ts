@@ -9,6 +9,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.5.0",
+    badge: "DevSecOps Gates, Predictive AI & Cloud Sync",
+    releaseDate: "November 28, 2026",
+    title: "CI/CD Quality Gate, Predictive EOL Cadence Engine & Direct Cloud/CMDB Connectors",
+    tagline:
+      "Shift-left pull request quality gates, statistical EOL horizon forecasting with confidence scores, and SHA-256 token-authenticated Cloud & CMDB push ingestion.",
+    highlights: [
+      "CI/CD Quality Gate & GitHub Action: Added POST /api/v1/audit, composite GitHub Action (action.yml), CLI v1.5 (endoflife-check), and in-app workflow generator auditing package.json, Dockerfile, requirements.txt, go.mod, and SBOMs with --min-days thresholds and $GITHUB_STEP_SUMMARY tables.",
+      "Predictive EOL Cadence Engine: Statistical release-to-EOL cadence modeling separating LTS vs. standard tracks to forecast advisory EOL cutoffs and confidence ratings on unreleased vendor cycles.",
+      "Direct Cloud & CMDB Push Connectors: Native parsers and SHA-256 bearer-token push ingestion (/api/v1/fleets/ingest) for AWS Systems Manager, Azure Resource Graph, GCP Cloud Asset Inventory, ServiceNow CMDB, and Jira Assets.",
+      "Executive PDF Audit Brief Attestations & Roadmap Sync: Added deterministic attestation IDs (EOL-ATTEST-*), expired waiver warnings, and synchronized Phase 1–3 roadmap delivery statuses.",
+    ],
+  },
+  {
     version: "v1.4.3",
     badge: "Brand & Logo Intelligence",
     releaseDate: "November 28, 2026",

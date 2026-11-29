@@ -5,7 +5,12 @@
  */
 
 import { type CatalogProduct } from "./catalog";
+import { evaluateAuditComponents } from "./cicd-audit";
+import { tryExtractCloudOrCmdbInventory, type CloudConnectorProvider } from "./cloud-connectors";
 import { getThreatIntel, type ThreatIntelRecord } from "./threat-intel";
+
+export type InventorySourceType =
+  "CycloneDX" | "SPDX" | "Trivy" | "Syft" | "CSV" | "Manual" | CloudConnectorProvider;
 
 export interface SbomParsedEnvironment {
   id: string;
@@ -19,7 +24,7 @@ export interface SbomParsedEnvironment {
   target_upgrade_path: string;
   migration_status: "In Progress" | "Migration Planned" | "No Action Needed";
   business_owner?: string;
-  sourceType: "CycloneDX" | "SPDX" | "Trivy" | "Syft" | "CSV" | "Manual";
+  sourceType: InventorySourceType;
   threatIntel: ThreatIntelRecord;
   riskAccepted?: {
     approvedBy: string;
@@ -30,7 +35,7 @@ export interface SbomParsedEnvironment {
 }
 
 export interface SbomParseResult {
-  format: "CycloneDX" | "SPDX" | "Trivy" | "Syft" | "Unknown";
+  format: "CycloneDX" | "SPDX" | "Trivy" | "Syft" | CloudConnectorProvider | "Unknown";
   specVersion?: string;
   documentName?: string;
   totalComponentsFound: number;
@@ -124,11 +129,33 @@ export function parseSbom(
     unmatchedComponents: [],
   };
 
-  const extracted: Array<{ name: string; version: string; description?: string | undefined }> = [];
+  const extracted: Array<{
+    name: string;
+    version: string;
+    description?: string | undefined;
+    environment?: string | undefined;
+    owner?: string | undefined;
+  }> = [];
   let envName = defaultEnvironmentName || "Container / Workload Fleet";
 
+  // 0. Detect Direct Cloud & ITSM CMDB Exports (AWS SSM, Azure Resource Graph, GCP CAI, ServiceNow, Jira Assets)
+  const cloudExtracted = tryExtractCloudOrCmdbInventory(json, defaultEnvironmentName);
+  if (cloudExtracted) {
+    result.format = cloudExtracted.provider;
+    result.documentName = cloudExtracted.documentName;
+    envName = defaultEnvironmentName || cloudExtracted.documentName;
+    for (const asset of cloudExtracted.assets) {
+      extracted.push({
+        name: asset.name,
+        version: asset.version,
+        description: asset.description,
+        environment: asset.environment,
+        owner: asset.owner,
+      });
+    }
+  }
   // 1. Detect CycloneDX (JSON)
-  if (json.bomFormat === "CycloneDX" || Array.isArray(json.components)) {
+  else if (json.bomFormat === "CycloneDX" || Array.isArray(json.components)) {
     result.format = "CycloneDX";
     result.specVersion = json.specVersion || "1.5";
     result.documentName = json.metadata?.component?.name || "CycloneDX Container Image";
@@ -199,7 +226,7 @@ export function parseSbom(
     }
   } else {
     throw new Error(
-      "Unrecognized inventory format. Please provide a valid CycloneDX, SPDX, Trivy, or Syft JSON document.",
+      "Unrecognized inventory format. Provide a valid CycloneDX, SPDX, Trivy, Syft, AWS SSM, Azure Resource Graph, GCP Asset Inventory, ServiceNow CMDB, or Jira Assets JSON document.",
     );
   }
 
@@ -252,13 +279,31 @@ export function parseSbom(
       }
     }
 
+    // Fallback to built-in enterprise runtime rules when live catalog does not contain the cycle
+    let builtinMatchedName: string | null = null;
+    if (!eolDate) {
+      const fallbackEval = evaluateAuditComponents([{ name: cleanName, version: ver }])
+        .components[0];
+      if (fallbackEval?.matchedProduct) {
+        builtinMatchedName = fallbackEval.matchedProduct;
+        if (fallbackEval.eolDate) {
+          eolDate = fallbackEval.eolDate;
+        }
+        if (fallbackEval.recommendedUpgrade && fallbackEval.recommendedUpgrade !== "Current") {
+          targetUpgrade = fallbackEval.recommendedUpgrade;
+        }
+      }
+    }
+
+    const effectivePlatformName = matchedProduct?.name || builtinMatchedName || cleanName;
     const risk = calculateRisk(eolDate);
     const isEol = risk.risk_level === "CRITICAL (EOL)";
-    const threatIntel = getThreatIntel(matchedProduct?.name || cleanName, ver, isEol);
+    const threatIntel = getThreatIntel(effectivePlatformName, ver, isEol);
 
-    // If neither catalog product nor active threat intel matches, record as unmatched component
+    // If neither catalog product, built-in runtime rule, nor active threat intel matches, record as unmatched
     if (
       !matchedProduct &&
+      !builtinMatchedName &&
       !threatIntel.hasCisaKev &&
       threatIntel.knownExploitedCves.length === 0 &&
       !threatIntel.commercialBridge
@@ -284,16 +329,16 @@ export function parseSbom(
     itemCounter++;
     result.matchedEnvironments.push({
       id: `sbom-${Date.now()}-${itemCounter}`,
-      platform: matchedProduct?.name || item.name,
+      platform: matchedProduct?.name || builtinMatchedName || item.name,
       version: ver,
-      deployment_env: envName,
+      deployment_env: item.environment || envName,
       eol_date: eolDate,
       lifecycle_phase: risk.phase,
       days_to_eol: risk.days_to_eol,
       risk_level: finalRiskLevel,
       target_upgrade_path: threatIntel.recommendedUpgrade?.targetVersion || targetUpgrade,
       migration_status,
-      business_owner: "SecOps / DevSecOps Pipeline",
+      business_owner: item.owner || "SecOps / DevSecOps Pipeline",
       sourceType: result.format,
       threatIntel,
     });

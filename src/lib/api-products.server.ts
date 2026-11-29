@@ -7,6 +7,12 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { resolveCycleStatus, type LifecycleStatus } from "@/lib/catalog";
+import {
+  analyzeProductCadence,
+  predictCycleEol,
+  type PredictedEolAdvisory,
+  type ProductCadenceSummary,
+} from "@/lib/predictive-eol";
 import { getThreatIntel } from "@/lib/threat-intel";
 import { resolveCanonicalSlug, SITE_URL } from "@/lib/seo";
 
@@ -48,6 +54,7 @@ export interface ApiCycleDetail {
   status: LifecycleStatus;
   isLts: boolean;
   daysToEol: number | null;
+  predictedEol?: PredictedEolAdvisory | null;
 }
 
 export interface ApiProductDetail {
@@ -65,6 +72,7 @@ export interface ApiProductDetail {
     sourceUrl: string | null;
     confidence: number;
   } | null;
+  cadenceSummary?: ProductCadenceSummary | null;
   cycles: ApiCycleDetail[];
   threatIntel: {
     hasCisaKev: boolean;
@@ -312,6 +320,8 @@ export async function handleGetProductBySlug(slugParam: string): Promise<Respons
           Boolean(c.cycle && /lts|long-term|esr/i.test(c.cycle)) ||
           Boolean(c.latest_version && /lts/i.test(c.latest_version));
 
+        const predictedEol = !c.eol_date ? predictCycleEol(c, rawCycles, product.slug) : null;
+
         return {
           cycle: c.cycle,
           releaseDate: c.release_date,
@@ -322,9 +332,12 @@ export async function handleGetProductBySlug(slugParam: string): Promise<Respons
           status: computedStatus,
           isLts,
           daysToEol,
+          predictedEol,
         };
       })
       .sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
+
+    const cadenceSummary = analyzeProductCadence(rawCycles, product.slug);
 
     // 4. Compute threat intel
     const hasEol = cycles.some((c) => c.status === "end_of_life");
@@ -356,6 +369,7 @@ export async function handleGetProductBySlug(slugParam: string): Promise<Respons
                 confidence: 1.0,
               }
             : null,
+        cadenceSummary,
         cycles,
         threatIntel: {
           hasCisaKev: threatIntel.hasCisaKev,

@@ -27,6 +27,7 @@ import {
   type LifecycleStatus,
 } from "@/lib/catalog";
 import { getThreatIntel } from "@/lib/threat-intel";
+import { analyzeProductCadence, predictCycleEol } from "@/lib/predictive-eol";
 import { PageHeader } from "@/components/app-shell";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
@@ -244,6 +245,7 @@ function ProductPage() {
   );
   const tags = parseTags(data.description, data.category, slug);
   const verifyCmd = getVerificationCommand(slug, data.name);
+  const cadenceSummary = analyzeProductCadence(cycles, slug);
   const sourceName =
     data.provenance?.source_name ?? data.data_sources?.name ?? "endoflife.date API v1";
   const sourceUrl =
@@ -555,12 +557,40 @@ function ProductPage() {
 
       {/* Release Cycles Table */}
       <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
-            Release Cycles ({cycles.length})
-          </h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
+              Release Cycles ({cycles.length})
+            </h2>
+            {cadenceSummary && (
+              <TooltipProvider delayDuration={150}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 cursor-help">
+                      <Sparkles className="size-3 shrink-0" />
+                      Cadence: {cadenceSummary.cadenceLabel} ({cadenceSummary.confidenceScore}%
+                      predictability)
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="top"
+                    className="max-w-xs bg-white text-zinc-900 border border-border shadow-md p-2.5 text-xs"
+                  >
+                    <p className="font-semibold text-zinc-950">Predictive EOL Cadence Model</p>
+                    <p className="mt-1 text-zinc-600 leading-snug">
+                      Computed across {cadenceSummary.sampleSize} historical release cycles.
+                      {cadenceSummary.releaseIntervalMonths
+                        ? ` New major cycles ship roughly every ${cadenceSummary.releaseIntervalMonths} months.`
+                        : ""}{" "}
+                      Cycles without a vendor-published EOL date show an advisory forecast.
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
+          </div>
           <span className="text-xs text-muted-foreground">
-            Support windows, verified end-of-life dates, and compliance posture
+            Support windows, verified end-of-life dates, and predictive cadence advisories
           </span>
         </div>
 
@@ -642,6 +672,7 @@ function ProductPage() {
                   const isLts = isLtsCycle(c);
                   const isEol = c.status === "end_of_life";
                   const cycleIntel = getThreatIntel(data.name, c.cycle, isEol);
+                  const predicted = !c.eol_date ? predictCycleEol(c, cycles, slug) : null;
 
                   return (
                     <tr key={c.id} className="transition-colors hover:bg-muted/40">
@@ -658,7 +689,46 @@ function ProductPage() {
                         {formatTableDate(c.support_end)}
                       </td>
                       <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
-                        {formatTableDate(c.eol_date)}
+                        {c.eol_date ? (
+                          formatTableDate(c.eol_date)
+                        ) : predicted ? (
+                          <TooltipProvider delayDuration={150}>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="inline-flex flex-col items-start gap-0.5 cursor-help">
+                                  <span className="inline-flex items-center gap-1 rounded border border-dashed border-indigo-400/60 bg-indigo-50/70 dark:bg-indigo-950/40 dark:border-indigo-700 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                    <Sparkles className="size-2.5 shrink-0" />
+                                    Est. {predicted.estimatedEolDate}
+                                  </span>
+                                  <span className="text-[10px] font-sans text-muted-foreground">
+                                    {predicted.confidenceTier === "high"
+                                      ? "High"
+                                      : predicted.confidenceTier === "moderate"
+                                        ? "Moderate"
+                                        : "Low"}{" "}
+                                    confidence ({predicted.confidenceScore}%)
+                                  </span>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                className="max-w-xs bg-white text-zinc-900 border border-border shadow-md p-2.5 text-xs font-sans"
+                              >
+                                <p className="font-semibold text-zinc-950">
+                                  Advisory Forecast (Unconfirmed by Vendor)
+                                </p>
+                                <p className="mt-1 text-zinc-600 leading-snug">
+                                  {predicted.rationale}
+                                </p>
+                                <p className="mt-1.5 font-mono text-[11px] text-zinc-700">
+                                  Window: {predicted.windowStart} → {predicted.windowEnd}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        ) : (
+                          formatTableDate(c.eol_date)
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-xs">
                         {isLts ? (
