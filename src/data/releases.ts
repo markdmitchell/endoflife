@@ -9,6 +9,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.6.0",
+    badge: "Catalog UX, Data Truthfulness & Speed",
+    releaseDate: "November 28, 2026",
+    title: "Instant Live Catalog, 180-Day EOL Radar, Truthful Threat Badges & Streamlined SecOps",
+    tagline:
+      "Major quality-of-life overhaul fixing unindexed ghost stubs, adding instant search-as-you-type and upcoming EOL countdowns, eliminating false-positive security alerts, and decluttering the Risk toolbar.",
+    highlights: [
+      "Instant Live Catalog & 180-Day EOL Radar: Replaced the blank landing box with search-as-you-type (`/` shortcut), quick-lookup stack chips, a live 'Reaching End of Life Soon' countdown radar, core runtimes grid, and 50-per-page pagination.",
+      "Ghost-Stub Filtering & 75% Lighter Payload: Filtered 1,400+ zero-cycle legacy stubs out of the primary index (available via opt-in toggle) and slimmed initial PostgREST catalog queries.",
+      "Truthful Security & Lifecycle Telemetry: Eliminated false-positive substring CISA KEV matches (`go`/`r`), removed misleading historical `PCI-DSS 4.0` badges from healthy products, replaced `0 CVEs` on unscanned entries with honest guidance, and switched all cycle statuses and fleet countdowns to live UTC math.",
+      "Vendor & Description Cleanup + Streamlined Risk Toolbar: Replaced `Community` labels on AWS/Canonical/CNCF/Meta products with accurate owners, sanitized raw JSON tag descriptions across UI and API, and consolidated the Risk header into 4 clean workflow groups.",
+    ],
+  },
+  {
     version: "v1.5.2",
     badge: "Logo.dev Live Keys & Long-Tail Vendors",
     releaseDate: "November 28, 2026",

@@ -4,6 +4,25 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.6.0]: November 28, 2026
+
+### ✨ Catalog UX Overhaul, Data Truthfulness & Streamlined SecOps
+
+- **Instant Live Search, 180-Day EOL Radar & Pagination (`src/routes/index.tsx`)**:
+  - Replaced the empty initial search state with live **Reaching End of Life Soon (Next 180 Days)** countdown cards and a **Core Runtimes, Databases & Operating Systems** grid.
+  - Enabled instant search-as-you-type (`/` keyboard shortcut), 1-click stack chips (`Python`, `Node.js`, `Ubuntu`, `PostgreSQL`, `Kubernetes`, `.NET`, `Windows Server`, `RHEL`, `PHP`, `Go`), relevance ranking (exact slug/name matches first), and 50-per-page pagination.
+  - Hid 1,439 zero-cycle legacy NVD stubs by default behind an explicit _"Include archived/unindexed stubs"_ toggle.
+- **Data Truthfulness & Dynamic UTC Lifecycle Math (`src/lib/catalog.ts`, `src/lib/threat-intel.ts`, `src/lib/fleets.ts`)**:
+  - Slimmed `getCatalog()` PostgREST projection (~75% smaller JSON transfer) and computed `resolveCycleStatus` dynamically on every cycle at read time.
+  - Fixed substring false-positives in `findMatchingKevEntries` using word-boundary regexes and exact matching on short names, and stopped attributing generic KEVs or `PCI-DSS 4.0` warning badges to healthy, supported branches.
+  - Replaced misleading `0 Critical · 0 High CVEs` counters on unscanned product pages with honest advisory copy.
+  - Added `recomputeEnvironmentTimeline` in `src/lib/fleets.ts` so preset and saved fleets always display live UTC `days_to_eol` countdowns.
+  - Added `formatVendorDisplay` and `cleanProductDescription` across UI and `/api/v1/products` so commercial/foundation products no longer display `"Community"` and raw `["tag"]` JSON strings never leak into descriptions.
+- **Streamlined Risk Dashboard Header (`src/routes/risk.tsx`)**:
+  - Consolidated 8 competing header buttons into 4 clear, single-row workflow groups: **Fleet Selector**, **Upload / Cloud & CMDB Sync**, **CI/CD Gate & Alerts**, and **Reports & Export**.
+
+---
+
 ## [v1.5.2]: November 28, 2026
 
 ### 🚀 Zero-Setup Logo.dev CDN & Server Brand Search Activation

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { inferVendorDisplayName } from "@/lib/brand-logo";
 
 export type CatalogProduct = Pick<Tables<"products">, "id" | "name" | "slug"> &
   Partial<Omit<Tables<"products">, "id" | "name" | "slug">> & {
@@ -83,13 +84,80 @@ export async function getCatalogStats(): Promise<CatalogStats> {
   }
 }
 
+export function formatVendorDisplay(
+  vendor: string | null | undefined,
+  slug = "",
+  name = "",
+): string {
+  const trimmed = (vendor ?? "").trim();
+  if (trimmed && trimmed.toLowerCase() !== "community") {
+    return trimmed;
+  }
+  const inferred = inferVendorDisplayName(slug, name);
+  if (inferred) return inferred;
+  return "Open Source";
+}
+
+export function extractProductTags(
+  rawDesc: string | null | undefined,
+  category?: string | null,
+  slug = "",
+): string[] {
+  const friendlyCat = formatCategoryName(category);
+  if (rawDesc) {
+    const trimmed = rawDesc.trim();
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((t) => String(t).toLowerCase());
+        }
+      } catch {
+        // ignore malformed JSON tag arrays
+      }
+    }
+  }
+  const base = [friendlyCat.toLowerCase()];
+  if (slug) base.push(slug.replace(/-/g, " "));
+  return Array.from(new Set(base.filter(Boolean)));
+}
+
+export function cleanProductDescription(
+  rawDesc: string | null | undefined,
+  name: string,
+  category?: string | null,
+): string {
+  const fallback = `${name} (${formatCategoryName(category)}) release cycles, support windows, and end-of-life schedule.`;
+  if (!rawDesc) return fallback;
+  const trimmed = rawDesc.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+export function daysUntilDateUtc(dateStr: string | null | undefined): number | null {
+  if (!dateStr) return null;
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const targetUtc = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(targetUtc)) return null;
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Math.round((targetUtc - todayUtc) / 86_400_000);
+}
+
+const CATALOG_SELECT_FIELDS =
+  "id, name, slug, vendor, category, homepage_url, release_cycles(id, cycle, release_date, eol_date, status, latest_version)";
+
 export async function getCatalog() {
   const batches = await Promise.all([
-    supabase.from("products").select("*, release_cycles(*)").order("name").range(0, 999),
-    supabase.from("products").select("*, release_cycles(*)").order("name").range(1000, 1999),
-    supabase.from("products").select("*, release_cycles(*)").order("name").range(2000, 2999),
-    supabase.from("products").select("*, release_cycles(*)").order("name").range(3000, 3999),
-    supabase.from("products").select("*, release_cycles(*)").order("name").range(4000, 4999),
+    supabase.from("products").select(CATALOG_SELECT_FIELDS).order("name").range(0, 999),
+    supabase.from("products").select(CATALOG_SELECT_FIELDS).order("name").range(1000, 1999),
+    supabase.from("products").select(CATALOG_SELECT_FIELDS).order("name").range(2000, 2999),
+    supabase.from("products").select(CATALOG_SELECT_FIELDS).order("name").range(3000, 3999),
+    supabase.from("products").select(CATALOG_SELECT_FIELDS).order("name").range(4000, 4999),
   ]);
 
   const all: NonNullable<(typeof batches)[number]["data"]> = [];
@@ -98,11 +166,24 @@ export async function getCatalog() {
   }
 
   const seen = new Set<number>();
-  const deduped = all.filter((p) => {
-    if (!p || seen.has(p.id as number)) return false;
-    seen.add(p.id as number);
-    return true;
-  });
+  const deduped = all
+    .filter((p) => {
+      if (!p || seen.has(p.id as number)) return false;
+      seen.add(p.id as number);
+      return true;
+    })
+    .map((p) => {
+      const rawCycles = Array.isArray(p.release_cycles) ? p.release_cycles : [];
+      const normalizedCycles = rawCycles.map((c) => ({
+        ...c,
+        status: resolveCycleStatus(c),
+      }));
+      return {
+        ...p,
+        vendor: formatVendorDisplay(p.vendor, p.slug, p.name),
+        release_cycles: normalizedCycles,
+      };
+    });
 
   // Prioritize products that have release cycles over empty stubs
   deduped.sort((a, b) => {
@@ -179,8 +260,17 @@ export async function getProduct(slug: string) {
       .limit(1)
       .maybeSingle();
 
+    const dynamicCycles = Array.isArray(data.release_cycles)
+      ? data.release_cycles.map((c) => ({
+          ...c,
+          status: resolveCycleStatus(c),
+        }))
+      : [];
+
     return {
       ...data,
+      vendor: formatVendorDisplay(data.vendor, data.slug, data.name),
+      release_cycles: dynamicCycles,
       provenance: prov || null,
     };
   }

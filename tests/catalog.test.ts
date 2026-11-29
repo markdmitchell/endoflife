@@ -1,9 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
+  cleanProductDescription,
+  daysUntilDateUtc,
+  extractProductTags,
+  formatCategoryName,
+  formatDate,
+  formatVendorDisplay,
   resolveCycleStatus,
   statusLabel,
-  formatDate,
-  formatCategoryName,
   DEFAULT_CATALOG_STATS,
 } from "../src/lib/catalog";
 
@@ -88,6 +92,34 @@ describe("Catalog Lifecycle & Formatting Utilities", () => {
     it("handles null or unknown categories", () => {
       expect(formatCategoryName(null)).toBe("Uncategorized");
       expect(formatCategoryName("custom-tool")).toBe("custom-tool");
+    });
+  });
+
+  describe("formatVendorDisplay & cleanProductDescription", () => {
+    it("replaces generic Community vendor labels with inferred commercial/foundation owners", () => {
+      expect(formatVendorDisplay("Community", "amazon-eks", "Amazon EKS")).toBe(
+        "Amazon Web Services",
+      );
+      expect(formatVendorDisplay("Community", "ubuntu", "Ubuntu")).toBe("Canonical");
+      expect(formatVendorDisplay("Community", "unknown-oss-tool", "Unknown OSS Tool")).toBe(
+        "Open Source",
+      );
+      expect(formatVendorDisplay("Red Hat, Inc.", "rhel", "RHEL")).toBe("Red Hat, Inc.");
+    });
+
+    it("converts raw JSON tag-array descriptions into clean prose and structured tags", () => {
+      const rawJsonDesc = '["amazon", "database", "service"]';
+      const cleaned = cleanProductDescription(rawJsonDesc, "Amazon Aurora MySQL", "service");
+      expect(cleaned).not.toContain("[");
+      expect(cleaned).toContain("Amazon Aurora MySQL");
+
+      const tags = extractProductTags(rawJsonDesc, "service", "amazon-aurora-mysql");
+      expect(tags).toEqual(["amazon", "database", "service"]);
+    });
+
+    it("computes UTC days until EOL deterministically", () => {
+      expect(daysUntilDateUtc(null)).toBeNull();
+      expect(daysUntilDateUtc("2020-01-01")).toBeLessThan(0);
     });
   });
 });

@@ -998,38 +998,112 @@ export function getMonogram(name: string): string {
  * Infers a clean human-readable vendor name when upstream records omit vendor.
  */
 export function inferVendorDisplayName(slug: string, name: string): string | null {
+  const normSlug = slug.toLowerCase().trim();
+  // Prefix-first check for cloud/suite families (`amazon-aurora-postgresql` -> AWS, not PostgreSQL)
+  if (normSlug.startsWith("amazon-") || normSlug.startsWith("aws-")) {
+    return "Amazon Web Services";
+  }
+  if (normSlug.startsWith("google-") || normSlug.startsWith("gcp-")) {
+    return "Google Cloud";
+  }
+  if (normSlug.startsWith("azure-") || normSlug.startsWith("microsoft-")) {
+    return "Microsoft";
+  }
+  if (normSlug.startsWith("alibaba-")) {
+    return "Alibaba Cloud";
+  }
+
   const keys = buildCandidateKeys(name, slug, null);
   const VENDOR_LABELS: Record<string, string> = {
     microsoft: "Microsoft",
     windows: "Microsoft",
     dotnet: "Microsoft",
     azure: "Microsoft",
+    typescript: "Microsoft",
+    powershell: "Microsoft",
     amazon: "Amazon Web Services",
     aws: "Amazon Web Services",
     google: "Google",
     gcp: "Google Cloud",
+    android: "Google",
+    angular: "Google",
+    flutter: "Google",
+    go: "Google",
+    golang: "Google",
     apple: "Apple",
+    macos: "Apple",
+    ios: "Apple",
+    swift: "Apple",
     cisco: "Cisco",
+    splunk: "Cisco (Splunk)",
     ibm: "IBM",
     oracle: "Oracle",
+    mysql: "Oracle",
+    java: "Oracle / OpenJDK",
     redhat: "Red Hat",
     rhel: "Red Hat",
+    ansible: "Red Hat",
+    centos: "CentOS Project",
+    fedora: "Fedora Project",
     vmware: "VMware by Broadcom",
     broadcom: "Broadcom",
     symantec: "Broadcom (Symantec)",
     apache: "Apache Software Foundation",
+    kafka: "Apache Software Foundation",
+    spark: "Apache Software Foundation",
+    tomcat: "Apache Software Foundation",
+    cassandra: "Apache Software Foundation",
     hashicorp: "HashiCorp",
+    terraform: "HashiCorp",
+    vault: "HashiCorp",
     elastic: "Elastic",
+    elasticsearch: "Elastic",
     atlassian: "Atlassian",
+    jira: "Atlassian",
+    confluence: "Atlassian",
+    bitbucket: "Atlassian",
     canonical: "Canonical",
     ubuntu: "Canonical",
+    debian: "Debian Project",
+    alpine: "Alpine Linux Project",
+    almalinux: "AlmaLinux OS Foundation",
+    rocky: "Rocky Enterprise Software Foundation",
     suse: "SUSE",
+    opensuse: "openSUSE Project",
     sap: "SAP",
     adobe: "Adobe",
     fortinet: "Fortinet",
     paloaltonetworks: "Palo Alto Networks",
     juniper: "Juniper Networks",
     cloudflare: "Cloudflare",
+    python: "Python Software Foundation",
+    nodejs: "OpenJS Foundation",
+    node: "OpenJS Foundation",
+    react: "Meta Open Source",
+    vue: "Vue.js Core Team",
+    nextjs: "Vercel",
+    vercel: "Vercel",
+    kubernetes: "CNCF",
+    prometheus: "CNCF",
+    envoy: "CNCF",
+    helm: "CNCF",
+    cilium: "CNCF",
+    opentelemetry: "CNCF",
+    docker: "Docker, Inc.",
+    postgresql: "PostgreSQL Global Dev Group",
+    postgres: "PostgreSQL Global Dev Group",
+    mongodb: "MongoDB, Inc.",
+    redis: "Redis Ltd.",
+    mariadb: "MariaDB Foundation",
+    nginx: "F5 / NGINX",
+    f5: "F5",
+    grafana: "Grafana Labs",
+    gitlab: "GitLab",
+    github: "GitHub",
+    jetbrains: "JetBrains",
+    kotlin: "JetBrains",
+    spring: "Broadcom (Spring)",
+    akeneo: "Akeneo",
   };
   for (const k of keys) {
     if (VENDOR_LABELS[k]) return VENDOR_LABELS[k]!;

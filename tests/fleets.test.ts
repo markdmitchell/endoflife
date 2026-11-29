@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import {
   PRESET_FLEETS,
   loadLocalFleets,
+  recomputeEnvironmentTimeline,
   saveFleetLocally,
   deleteFleetLocally,
   type FleetInventory,
@@ -133,5 +134,18 @@ describe("Multi-Fleet Inventories Engine", () => {
 
     deleteFleetLocally("fleet-to-delete");
     expect(loadLocalFleets().length).toBe(0);
+  });
+
+  it("dynamically recomputes days_to_eol and risk_level against current UTC date", () => {
+    const staleEnv = PRESET_FLEETS[0]!.environments[0]!;
+    const refreshedPast = recomputeEnvironmentTimeline({
+      ...staleEnv,
+      eol_date: "2024-01-01",
+      days_to_eol: 999,
+      risk_level: "LOW",
+    });
+    expect(refreshedPast.days_to_eol).toBeLessThan(0);
+    expect(refreshedPast.risk_level).toBe("CRITICAL (EOL)");
+    expect(refreshedPast.lifecycle_phase).toBe("End of Life");
   });
 });

@@ -537,14 +537,20 @@ export function findMatchingKevEntries(
 ): KnownExploitedCve[] {
   if (!entries || entries.length === 0 || !productOrVendor) return [];
   const q = productOrVendor.toLowerCase().trim();
+  if (!q) return [];
+
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const boundaryRegex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+
   const matched = entries.filter((e) => {
-    const p = e.product.toLowerCase();
-    const v = e.vendorProject.toLowerCase();
-    return (
-      p.includes(q) ||
-      v.includes(q) ||
-      (q.length > 3 && e.shortDescription.toLowerCase().includes(q))
-    );
+    const prod = e.product.toLowerCase().trim();
+    const vendor = e.vendorProject.toLowerCase().trim();
+    // Short queries (e.g., "r", "c", "go") must match exact product name to prevent substring false positives
+    if (q.length <= 2) {
+      return prod === q;
+    }
+    const combined = `${vendor} ${prod}`;
+    return prod === q || boundaryRegex.test(prod) || boundaryRegex.test(combined);
   });
 
   return matched.slice(0, 5).map((e) => ({
@@ -592,8 +598,8 @@ export function getThreatIntel(
     };
   }
 
-  // Live matching against CISA KEV catalog if available
-  const liveKevMatches = findMatchingKevEntries(platform);
+  // Only attribute generic product-level CISA KEV advisories as unmitigable risk when the cycle is EOL
+  const liveKevMatches = isEol ? findMatchingKevEntries(platform) : [];
   const hasKev = liveKevMatches.length > 0;
 
   return {

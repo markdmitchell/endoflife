@@ -203,12 +203,27 @@ function ProductPage() {
     queryKey: ["product", slug],
     queryFn: () => (slug ? getProduct(slug) : null),
     enabled: Boolean(slug),
-    initialData: () => {
+    placeholderData: () => {
       const catalog = queryClient.getQueryData<Awaited<ReturnType<typeof getCatalog>>>(["catalog"]);
       if (Array.isArray(catalog)) {
         const found = catalog.find((p) => p.slug === slug);
         if (found && Array.isArray(found.release_cycles) && found.release_cycles.length > 0) {
-          return { ...found, data_sources: null, provenance: null };
+          return {
+            ...found,
+            description: "",
+            created_at: "",
+            updated_at: "",
+            source_id: null,
+            release_cycles: found.release_cycles.map((c) => ({
+              ...c,
+              created_at: "",
+              latest_release_date: null,
+              product_id: found.id,
+              support_end: null,
+            })),
+            data_sources: null,
+            provenance: null,
+          };
         }
       }
       return undefined;
@@ -473,15 +488,22 @@ function ProductPage() {
                       </p>
                     </div>
                   )}
-                  <div className="mt-3 flex items-center gap-2 text-xs font-mono">
-                    <span className="font-semibold text-rose-600">
-                      {intel.cveCount.critical} Critical
-                    </span>
-                    <span>·</span>
-                    <span className="font-medium text-amber-600">
-                      {intel.cveCount.high} High CVEs
-                    </span>
-                  </div>
+                  {intel.cveCount.critical > 0 || intel.cveCount.high > 0 ? (
+                    <div className="mt-3 flex items-center gap-2 text-xs font-mono">
+                      <span className="font-semibold text-rose-600">
+                        {intel.cveCount.critical} Critical
+                      </span>
+                      <span>·</span>
+                      <span className="font-medium text-amber-600">
+                        {intel.cveCount.high} High CVEs
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-[11px] text-muted-foreground">
+                      No CISA KEV advisories indexed · Consult NVD / vendor advisories for version
+                      CVEs
+                    </p>
+                  )}
                 </div>
               </div>
 

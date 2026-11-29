@@ -709,15 +709,54 @@ export function updateFleetAssetTarget(
 }
 
 /**
- * Applies target path and status overrides to environment lists.
+ * Dynamically recomputes `days_to_eol`, `risk_level`, and `lifecycle_phase`
+ * against today's UTC date so preset and saved fleets never show stale countdowns.
+ */
+export function recomputeEnvironmentTimeline(env: SbomParsedEnvironment): SbomParsedEnvironment {
+  if (!env.eol_date) {
+    return env;
+  }
+  const match = env.eol_date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return env;
+  const eolUtc = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(eolUtc)) return env;
+
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const days = Math.round((eolUtc - todayUtc) / 86_400_000);
+
+  let risk_level: SbomParsedEnvironment["risk_level"] = "LOW";
+  let lifecycle_phase = "Active Support";
+  if (days < 0) {
+    risk_level = "CRITICAL (EOL)";
+    lifecycle_phase = "End of Life";
+  } else if (days <= 180) {
+    risk_level = "HIGH";
+    lifecycle_phase = "Security Support (< 6 Mo)";
+  }
+
+  if (env.threatIntel?.hasCisaKev) {
+    risk_level = "CRITICAL (EOL)";
+  }
+
+  return {
+    ...env,
+    days_to_eol: days,
+    risk_level,
+    lifecycle_phase,
+  };
+}
+
+/**
+ * Applies target path and status overrides to environment lists and refreshes dynamic UTC countdowns.
  */
 export function applyFleetTargetOverrides(
   environments: SbomParsedEnvironment[],
 ): SbomParsedEnvironment[] {
   const overrides = loadTargetOverrides();
-  if (Object.keys(overrides).length === 0) return environments;
 
-  return environments.map((env) => {
+  return environments.map((rawEnv) => {
+    const env = recomputeEnvironmentTimeline(rawEnv);
     const key = JSON.stringify([
       env.deployment_env.trim(),
       env.platform.trim().toLowerCase(),

@@ -97,5 +97,27 @@ describe("Threat Intelligence & Compliance Engine", () => {
       const matches = findMatchingKevEntries("nonexistent-software-xyz", mockKev);
       expect(matches).toEqual([]);
     });
+
+    it("prevents short or substring false-positive matches (e.g. 'r' or 'go' inside other words)", () => {
+      const extraKev: CisaKevEntry[] = [
+        ...mockKev,
+        {
+          cveID: "CVE-2023-0001",
+          vendorProject: "Django Software Foundation",
+          product: "Django",
+          vulnerabilityName: "Django SQL Injection",
+          dateAdded: "2023-05-01",
+          shortDescription: "Django contains an injection issue",
+          requiredAction: "Apply updates",
+          dueDate: "2023-05-22",
+          knownRansomwareCampaignUse: "Unknown",
+          notes: "",
+          cwes: [],
+        },
+      ];
+      expect(findMatchingKevEntries("go", extraKev)).toEqual([]);
+      expect(findMatchingKevEntries("r", extraKev)).toEqual([]);
+      expect(findMatchingKevEntries("Django", extraKev)).toHaveLength(1);
+    });
   });
 });

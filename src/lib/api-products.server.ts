@@ -6,7 +6,13 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
-import { resolveCycleStatus, type LifecycleStatus } from "@/lib/catalog";
+import {
+  cleanProductDescription,
+  extractProductTags,
+  formatVendorDisplay,
+  resolveCycleStatus,
+  type LifecycleStatus,
+} from "@/lib/catalog";
 import {
   analyzeProductCadence,
   predictCycleEol,
@@ -65,6 +71,7 @@ export interface ApiProductDetail {
   vendor: string;
   category: string;
   description: string | null;
+  tags?: string[];
   homepageUrl: string | null;
   canonicalUrl: string;
   provenance: {
@@ -197,7 +204,7 @@ export async function handleGetProducts(request: Request): Promise<Response> {
         id: row.id,
         name: row.name,
         slug: row.slug,
-        vendor: row.vendor,
+        vendor: formatVendorDisplay(row.vendor, row.slug, row.name),
         category: row.category,
         homepageUrl: row.homepage_url,
         activeCyclesCount: computedCycles.filter((c) => c.computedStatus !== "end_of_life").length,
@@ -351,9 +358,10 @@ export async function handleGetProductBySlug(slugParam: string): Promise<Respons
         name: product.name,
         slug: product.slug,
         canonicalSlug: resolveCanonicalSlug(product.slug),
-        vendor: product.vendor,
+        vendor: formatVendorDisplay(product.vendor, product.slug, product.name),
         category: product.category,
-        description: product.description,
+        description: cleanProductDescription(product.description, product.name, product.category),
+        tags: extractProductTags(product.description, product.category, product.slug),
         homepageUrl: product.homepage_url,
         canonicalUrl: `${SITE_URL}/product/${product.slug}`,
         provenance: prov
