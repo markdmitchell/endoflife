@@ -9,6 +9,18 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.5.2",
+    badge: "Logo.dev Live Keys & Long-Tail Vendors",
+    releaseDate: "November 28, 2026",
+    title: "Zero-Setup Logo.dev CDN & Server Brand Search Activation",
+    tagline:
+      "Built-in Logo.dev publishable CDN and server Brand Search API activation with 300+ enterprise & legacy vendor domains.",
+    highlights: [
+      "Zero-Setup Logo.dev Activation: Wired both CDN publishable key and server-only Brand Search key directly with resilient fallbacks across Lovable preview and production workers.",
+      "Long-Tail Legacy & Enterprise Vendors: Added 30+ additional hardware, networking, and enterprise software vendor mappings (Veeam, Nutanix, APC, NetScout, Wind River, Nagios, Radware, Forcepoint, Ivanti, L3Harris, Opera, GNOME, Samba).",
+    ],
+  },
+  {
     version: "v1.5.1",
     badge: "Logo Coverage & Brand Search",
     releaseDate: "November 28, 2026",

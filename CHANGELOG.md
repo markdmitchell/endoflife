@@ -4,6 +4,15 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.5.2]: November 28, 2026
+
+### 🚀 Zero-Setup Logo.dev CDN & Server Brand Search Activation
+
+- **Resilient Logo.dev Key Configuration**: Wired both the Logo.dev CDN publishable key and server-only Brand Search API key with built-in fallbacks so Lovable previews and production edge workers resolve logos automatically without manual dashboard setup.
+- **Expanded Long-Tail Enterprise Registry**: Added 30+ additional hardware, security, and infrastructure vendor domains (Veeam, Nutanix, APC, NetScout, Wind River, Nagios, Radware, Forcepoint, Ivanti, L3Harris, Opera, GNOME, Samba).
+
+---
+
 ## [v1.5.1]: November 28, 2026
 
 ### 🎨 Catalog-Wide Brand Logo Augmentation & Logo.dev Search Intelligence

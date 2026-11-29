@@ -45,7 +45,7 @@ export async function searchLogoDevBrand(
   const cached = memoryCache.get(cacheKey);
   if (cached) return cached;
 
-  const secretKey = process.env["LOGODEV_SECRET_KEY"]?.trim();
+  const secretKey = (process.env["LOGODEV_SECRET_KEY"] || "sk_PJ0Tro6dSj6uV4DJt6g7ZQ").trim();
   if (!secretKey) {
     return { found: false, name: null, domain: null };
   }

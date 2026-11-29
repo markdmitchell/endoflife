@@ -334,6 +334,33 @@ export const KNOWN_PRODUCT_DOMAINS: Record<string, string> = {
   dlink: "dlink.com",
   iss: "ibm.com",
   netscape: "mozilla.org",
+  nero: "nero.com",
+  veeam: "veeam.com",
+  alcatel: "alcatel-lucent.com",
+  apc: "apc.com",
+  autonomy: "opentext.com",
+  ca: "broadcom.com",
+  cray: "hpe.com",
+  firaxis: "firaxis.com",
+  mit: "mit.edu",
+  radware: "radware.com",
+  roxio: "roxio.com",
+  surfcontrol: "forcepoint.com",
+  tumbleweed: "axway.com",
+  componentone: "mescius.com",
+  nutanix: "nutanix.com",
+  ati: "amd.com",
+  cognos: "ibm.com",
+  frontrange: "ivanti.com",
+  gnome: "gnome.org",
+  harris: "l3harris.com",
+  netscout: "netscout.com",
+  samba: "samba.org",
+  windriver: "windriver.com",
+  mandriva: "mandriva.com",
+  nagios: "nagios.org",
+  aol: "aol.com",
+  opera: "opera.com",
 
   // Cloud Providers
   amazon: "aws.amazon.com",
@@ -1010,6 +1037,8 @@ export function inferVendorDisplayName(slug: string, name: string): string | nul
   return null;
 }
 
+const DEFAULT_LOGODEV_PUBLIC_KEY = "pk_Mb2vgp0zR9O0L9ygdOsICg";
+
 /**
  * Resolves an ordered candidate waterfall (`urls`) + monogram fallback for any
  * software brand, runtime, OS, hardware appliance, or vendor.
@@ -1040,8 +1069,8 @@ export function getBrandLogoDescriptor(options: BrandLogoOptions): BrandLogoDesc
     }
   }
 
-  // 3. Read optional Logo.dev publishable key (`pk_...`)
-  let logoDevToken = "";
+  // 3. Read Logo.dev publishable key (`pk_...`) with resilient default fallback
+  let logoDevToken = DEFAULT_LOGODEV_PUBLIC_KEY;
   if (options.logoDevToken !== undefined) {
     logoDevToken = options.logoDevToken.trim();
   } else {
