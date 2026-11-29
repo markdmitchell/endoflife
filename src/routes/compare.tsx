@@ -34,6 +34,7 @@ import {
 } from "@/data/comparisons";
 import { downloadFile } from "@/lib/vex-export";
 import { updateFleetAssetTarget } from "@/lib/fleets";
+import { BrandLogo } from "@/components/brand-logo";
 
 export const Route = createFileRoute("/compare")({
   staticData: { sitemap: true },
@@ -376,7 +377,17 @@ function ComparePage() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-sm text-foreground">{vendor.name}</span>
+                        <div className="flex items-center gap-2">
+                          <BrandLogo
+                            name={vendor.name}
+                            slug={vendor.id}
+                            vendor={vendor.vendor}
+                            homepageUrl={vendor.vendorUrl}
+                            size={24}
+                            className="size-6 shrink-0 rounded border border-border/70 bg-background p-0.5"
+                          />
+                          <span className="font-bold text-sm text-foreground">{vendor.name}</span>
+                        </div>
                         {vendor.badge && (
                           <Badge
                             variant="outline"
@@ -630,9 +641,19 @@ function ComparePage() {
               className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs hover:border-primary/40 transition-colors"
             >
               <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                <div>
-                  <h4 className="font-bold text-sm text-foreground">{vendor.name}</h4>
-                  <span className="text-[11px] text-muted-foreground">{vendor.vendor}</span>
+                <div className="flex items-center gap-2.5">
+                  <BrandLogo
+                    name={vendor.name}
+                    slug={vendor.id}
+                    vendor={vendor.vendor}
+                    homepageUrl={vendor.vendorUrl}
+                    size={28}
+                    className="size-7 shrink-0 rounded border border-border/70 bg-background p-0.5"
+                  />
+                  <div>
+                    <h4 className="font-bold text-sm text-foreground">{vendor.name}</h4>
+                    <span className="text-[11px] text-muted-foreground">{vendor.vendor}</span>
+                  </div>
                 </div>
                 {vendor.badge && (
                   <Badge variant="outline" className="text-[10px]">

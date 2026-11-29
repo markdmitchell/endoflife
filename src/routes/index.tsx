@@ -13,6 +13,7 @@ import {
 } from "@/lib/catalog";
 import { getThreatIntel } from "@/lib/threat-intel";
 import { PageHeader, StatusBadge } from "@/components/app-shell";
+import { BrandLogo } from "@/components/brand-logo";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -318,27 +319,37 @@ function CatalogPage() {
                     i ? "border-t border-border" : ""
                   }`}
                 >
-                  <div>
-                    <h2 className="font-display text-base font-semibold group-hover:text-primary">
-                      {product.name}
-                    </h2>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {product.vendor} · {formatCategoryName(product.category)}
-                    </p>
-                    {(hasKev || hasEol) && (
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        {hasKev && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                            <Flame className="size-2.5 text-rose-600 animate-pulse" /> CISA KEV
-                          </span>
-                        )}
-                        {hasEol && (
-                          <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                            PCI-DSS 4.0
-                          </span>
-                        )}
-                      </div>
-                    )}
+                  <div className="flex items-start gap-3">
+                    <BrandLogo
+                      name={product.name}
+                      slug={product.slug}
+                      homepageUrl={product.homepage_url}
+                      vendor={product.vendor}
+                      size={28}
+                      className="size-7 shrink-0 rounded border border-border/70 bg-background p-0.5 mt-0.5"
+                    />
+                    <div>
+                      <h2 className="font-display text-base font-semibold group-hover:text-primary">
+                        {product.name}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {product.vendor} · {formatCategoryName(product.category)}
+                      </p>
+                      {(hasKev || hasEol) && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                          {hasKev && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                              <Flame className="size-2.5 text-rose-600 animate-pulse" /> CISA KEV
+                            </span>
+                          )}
+                          {hasEol && (
+                            <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                              PCI-DSS 4.0
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <p className="text-[11px] font-semibold uppercase text-muted-foreground">

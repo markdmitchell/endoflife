@@ -4,6 +4,25 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.4.3]: November 28, 2026
+
+### 🎨 Software Brand Logos with Logo.dev & Simple Icons Support
+
+- **Brand Logo Intelligence Service (`src/lib/brand-logo.ts`)**:
+  - Implemented multi-tier brand logo resolution for 60+ software runtimes, operating systems, and databases.
+  - Full support for **Logo.dev** (`https://img.logo.dev/{domain}?token=...`) with domain resolution (e.g. `python.org`, `canonical.com`, `oracle.com`, `redhat.com`), automatic light/dark theme adaptation (`theme=auto`), and configurable size.
+  - Zero-config developer fallback to **Simple Icons** (`https://cdn.simpleicons.org/{slug}`) providing high-resolution SVG icons for developer and open-source tooling.
+  - Aesthetic fallback to deterministic, brand-seeded monogram avatar pills (`getMonogram`, `getMonogramColor`) ensuring instantaneous rendering and consistent palette attribution.
+- **Unified UI Component (`src/components/brand-logo.tsx`)**:
+  - Built resilient `<BrandLogo />` component with Radix UI `Avatar`, smooth error failover, and dark/light mode borders.
+- **Cross-Platform Integration**:
+  - **Product Detail**: Replaced generic package icon in the hero banner (`src/routes/product.$slug.tsx`) with 36px software brand avatar.
+  - **Catalog Listing**: Displaying 28px brand badges alongside product names and lifecycle cards (`src/routes/index.tsx`).
+  - **Vendor Support Matrix**: Added 24px and 28px brand logos across comparison table headers and distribution lifecycle cards (`src/routes/compare.tsx`).
+  - **SecOps Fleet Risk**: Added 20px brand badges in the fleet inventory table rows (`src/routes/risk.tsx`).
+
+---
+
 ## [v1.4.2]: November 3, 2026
 
 ### 📑 Executive PDF Audit Briefs & Synchronized Public Roadmap

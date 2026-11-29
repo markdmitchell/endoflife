@@ -9,6 +9,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.4.3",
+    badge: "Brand & Logo Intelligence",
+    releaseDate: "November 28, 2026",
+    title: "Software Brand Logos with Logo.dev & Simple Icons Support",
+    tagline:
+      "High-resolution vendor and software brand logos powered by Logo.dev and Simple Icons with zero-latency monogram pill fallbacks across catalog, matrix, and risk views.",
+    highlights: [
+      "Brand Logo Integration: High-fidelity brand logos for 60+ enterprise and open-source runtimes, operating systems, and databases across the Catalog listing, Product lifecycle details, Vendor Support Matrix, and Fleet Risk inventory.",
+      "Logo.dev CDN Support: Full integration with Logo.dev (img.logo.dev) using VITE_LOGODEV_PUBLIC_KEY, automatic theme detection, and corporate domain resolution.",
+      "Simple Icons & Monogram Fallbacks: Zero-config fallback to Simple Icons vector logos and deterministic, brand-seeded monogram avatars ensuring aesthetic rendering for every software product.",
+      "Privacy & Theme Adaptive: Client-side avatars with dark/light mode compatibility, lazy loading, and zero tracking.",
+    ],
+  },
+  {
     version: "v1.4.2",
     badge: "Executive Briefs & Roadmap Sync",
     releaseDate: "November 3, 2026",

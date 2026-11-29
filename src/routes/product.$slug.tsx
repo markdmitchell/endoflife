@@ -28,6 +28,7 @@ import {
 } from "@/lib/catalog";
 import { getThreatIntel } from "@/lib/threat-intel";
 import { PageHeader } from "@/components/app-shell";
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -270,8 +271,15 @@ function ProductPage() {
       {/* Product Overview Card matching exact UI */}
       <section className="mb-8 overflow-hidden rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">📦</span>
+          <div className="flex items-center gap-3">
+            <BrandLogo
+              name={data.name}
+              slug={data.slug}
+              homepageUrl={data.homepage_url}
+              vendor={data.vendor}
+              size={36}
+              className="size-9 rounded-lg border border-border/80 bg-background p-1 shadow-2xs shrink-0"
+            />
             <h1 className="text-xl font-bold tracking-tight text-foreground">
               {data.name}{" "}
               <span className="font-mono text-sm font-normal text-muted-foreground">
