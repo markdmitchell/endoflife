@@ -54,12 +54,6 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-const DESIGNATED_ADMIN_EMAILS = [
-  "fragglemark@gmail.com",
-  "markdmitchell@outlook.com",
-  "jbshenberger@gmail.com",
-];
-
 function AdminPage() {
   const [access, setAccess] = useState<"loading" | "signedout" | "denied" | "admin">("loading");
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -98,27 +92,22 @@ function AdminPage() {
           return;
         }
 
-        const email = (user.email ?? "").toLowerCase().trim();
         if (mounted) {
           setUserEmail(user.email ?? "Authenticated User");
           setCurrentUserId(user.id);
         }
 
-        // 1. Immediate recognition for designated administrators
-        let isAdmin = DESIGNATED_ADMIN_EMAILS.includes(email);
+        // Check database-enforced user_roles table (RLS protected)
+        let isAdmin = false;
+        const { data: role } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", user.id)
+          .eq("role", "admin")
+          .maybeSingle();
 
-        // 2. Check user_roles table
-        if (!isAdmin) {
-          const { data: role } = await supabase
-            .from("user_roles")
-            .select("role")
-            .eq("user_id", user.id)
-            .eq("role", "admin")
-            .maybeSingle();
-
-          if (role?.role === "admin") {
-            isAdmin = true;
-          }
+        if (role?.role === "admin") {
+          isAdmin = true;
         }
 
         // 3. Check public.has_role RPC fallback

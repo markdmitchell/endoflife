@@ -22,6 +22,7 @@ import {
   getCachedCatalogStats,
   getCatalog,
   getCatalogStats,
+  getHomeHighlights,
   type LifecycleStatus,
 } from "@/lib/catalog";
 import { getThreatIntel } from "@/lib/threat-intel";
@@ -40,6 +41,13 @@ import {
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
+  loader: async () => {
+    try {
+      return await getHomeHighlights();
+    } catch {
+      return null;
+    }
+  },
   head: () => ({
     meta: [
       { title: "endoflife.tech - Software End-of-Life & Support Lifecycle Tracker" },
@@ -97,24 +105,7 @@ const FEATURED_SLUGS = [
 ] as const;
 
 function CatalogPage() {
-  const {
-    data = [],
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["catalog"],
-    queryFn: getCatalog,
-    staleTime: 1000 * 60 * 30,
-    gcTime: 1000 * 60 * 60 * 24,
-  });
-  const { data: stats } = useQuery({
-    queryKey: ["catalog-stats"],
-    queryFn: getCatalogStats,
-    initialData: getCachedCatalogStats,
-    staleTime: 1000 * 60 * 30,
-    gcTime: 1000 * 60 * 60 * 24,
-  });
-
+  const ssrHighlights = Route.useLoaderData();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
@@ -122,6 +113,35 @@ function CatalogPage() {
   const [browseAll, setBrowseAll] = useState(false);
   const [includeUnindexed, setIncludeUnindexed] = useState(false);
   const [page, setPage] = useState(1);
+  const [idlePrefetchReady, setIdlePrefetchReady] = useState(false);
+
+  const isFiltering =
+    browseAll || query.trim().length > 0 || category !== "all" || status !== "all";
+
+  // Defer full catalog download until user interacts or browser is idle after initial SSR paint
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIdlePrefetchReady(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const {
+    data = [],
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["catalog"],
+    queryFn: getCatalog,
+    enabled: isFiltering || idlePrefetchReady,
+    staleTime: 1000 * 60 * 30,
+    gcTime: 1000 * 60 * 60 * 24,
+  });
+  const { data: stats } = useQuery({
+    queryKey: ["catalog-stats"],
+    queryFn: getCatalogStats,
+    initialData: () => ssrHighlights?.stats ?? getCachedCatalogStats(),
+    staleTime: 1000 * 60 * 30,
+    gcTime: 1000 * 60 * 60 * 24,
+  });
 
   // Press `/` anywhere outside inputs to jump straight to search
   useEffect(() => {
@@ -138,9 +158,6 @@ function CatalogPage() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
-
-  const isFiltering =
-    browseAll || query.trim().length > 0 || category !== "all" || status !== "all";
 
   const { trackedProducts, unindexedCount } = useMemo(() => {
     let stubs = 0;
@@ -160,8 +177,11 @@ function CatalogPage() {
     [trackedProducts],
   );
 
-  // Upcoming EOL deadlines within the next 180 days across tracked products
+  // Upcoming EOL deadlines within the next 180 days across tracked products (seeded by SSR loader)
   const upcomingEolDeadlines = useMemo(() => {
+    if (trackedProducts.length === 0 && ssrHighlights?.upcomingDeadlines?.length) {
+      return ssrHighlights.upcomingDeadlines;
+    }
     const items: Array<{
       productId: number;
       name: string;
@@ -193,11 +213,13 @@ function CatalogPage() {
     }
 
     return items.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 9);
-  }, [trackedProducts]);
+  }, [trackedProducts, ssrHighlights]);
 
-  // Featured popular runtimes for immediate 1-click access
+  // Featured popular runtimes for immediate 1-click access (seeded by SSR loader)
   const featuredProducts = useMemo(() => {
-    if (trackedProducts.length === 0) return [];
+    if (trackedProducts.length === 0) {
+      return ssrHighlights?.featuredProducts ?? [];
+    }
     const bySlug = new Map(trackedProducts.map((p) => [p.slug, p]));
     const picked: typeof trackedProducts = [];
     for (const s of FEATURED_SLUGS) {
@@ -211,7 +233,7 @@ function CatalogPage() {
       }
     }
     return picked;
-  }, [trackedProducts]);
+  }, [trackedProducts, ssrHighlights?.featuredProducts]);
 
   const filtered = useMemo(() => {
     if (!isFiltering) return [];

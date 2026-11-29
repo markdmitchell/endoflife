@@ -64,6 +64,13 @@
       "when": 1795912800000,
       "tag": "0008_fleet_ingest_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795954800000,
+      "tag": "0009_enterprise_governance_and_history",
+      "breakpoints": true
     }
   ]
 }

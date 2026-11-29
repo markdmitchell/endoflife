@@ -148,6 +148,164 @@ export function daysUntilDateUtc(dateStr: string | null | undefined): number | n
   return Math.round((targetUtc - todayUtc) / 86_400_000);
 }
 
+export const HOME_FEATURED_SLUGS = [
+  "python",
+  "nodejs",
+  "ubuntu",
+  "postgresql",
+  "kubernetes",
+  "dotnet",
+  "rhel",
+  "windows-server",
+  "php",
+  "go",
+  "debian",
+  "mysql",
+] as const;
+
+export interface UpcomingEolHighlight {
+  productId: number;
+  name: string;
+  slug: string;
+  vendor: string;
+  homepageUrl: string | null;
+  cycle: string;
+  eolDate: string;
+  daysLeft: number;
+}
+
+export interface HomeHighlightsData {
+  stats: CatalogStats;
+  featuredProducts: Awaited<ReturnType<typeof getCatalog>>;
+  upcomingDeadlines: UpcomingEolHighlight[];
+}
+
+/**
+ * Lightweight SSR-safe loader (~15 KB) for the `/` landing page so initial SSR
+ * renders the 180-day EOL radar, featured runtimes, and KPI stats immediately
+ * without waiting on a 4,000-row full catalog transfer.
+ */
+export async function getHomeHighlights(): Promise<HomeHighlightsData> {
+  const now = new Date();
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const todayIso = new Date(todayUtcMs).toISOString().slice(0, 10);
+  const horizonIso = new Date(todayUtcMs + 180 * 86_400_000).toISOString().slice(0, 10);
+
+  const [stats, featuredRes, upcomingRes] = await Promise.all([
+    getCatalogStats(),
+    supabase
+      .from("products")
+      .select(CATALOG_SELECT_FIELDS)
+      .in("slug", [...HOME_FEATURED_SLUGS]),
+    supabase
+      .from("release_cycles")
+      .select("cycle, eol_date, products!inner(id, name, slug, vendor, homepage_url)")
+      .gte("eol_date", todayIso)
+      .lte("eol_date", horizonIso)
+      .order("eol_date", { ascending: true })
+      .limit(12),
+  ]);
+
+  const rawFeatured = Array.isArray(featuredRes.data) ? featuredRes.data : [];
+  const bySlug = new Map(
+    rawFeatured.map((p) => [
+      p.slug,
+      {
+        ...p,
+        vendor: formatVendorDisplay(p.vendor, p.slug, p.name),
+        release_cycles: (Array.isArray(p.release_cycles) ? p.release_cycles : []).map((c) => ({
+          ...c,
+          status: resolveCycleStatus(c),
+        })),
+      },
+    ]),
+  );
+
+  const featuredProducts = HOME_FEATURED_SLUGS.map((s) => bySlug.get(s)).filter(
+    (p): p is NonNullable<typeof p> => Boolean(p),
+  );
+
+  const seenUpcoming = new Set<string>();
+  const upcomingDeadlines: UpcomingEolHighlight[] = [];
+  for (const row of Array.isArray(upcomingRes.data) ? upcomingRes.data : []) {
+    const prod = Array.isArray(row.products) ? row.products[0] : row.products;
+    if (!prod || !row.eol_date) continue;
+    const key = `${prod.id}:${row.cycle}`;
+    if (seenUpcoming.has(key)) continue;
+    seenUpcoming.add(key);
+    const daysLeft = daysUntilDateUtc(row.eol_date);
+    if (daysLeft === null || daysLeft < 0 || daysLeft > 180) continue;
+
+    upcomingDeadlines.push({
+      productId: prod.id,
+      name: prod.name,
+      slug: prod.slug,
+      vendor: formatVendorDisplay(prod.vendor, prod.slug, prod.name),
+      homepageUrl: prod.homepage_url,
+      cycle: row.cycle,
+      eolDate: row.eol_date,
+      daysLeft,
+    });
+    if (upcomingDeadlines.length >= 9) break;
+  }
+
+  return {
+    stats,
+    featuredProducts,
+    upcomingDeadlines,
+  };
+}
+
+/**
+ * Generates Schema.org `SoftwareApplication` JSON-LD structured data for `/product/$slug`.
+ */
+export function buildProductJsonLd(
+  product: {
+    name: string;
+    slug: string;
+    vendor?: string | null;
+    category?: string | null;
+    description?: string | null;
+    homepage_url?: string | null;
+    release_cycles?: Array<{
+      cycle: string;
+      release_date?: string | null;
+      eol_date?: string | null;
+      latest_version?: string | null;
+      status?: string | null;
+    }>;
+  },
+  canonicalUrl: string,
+): Record<string, unknown> {
+  const cycles = Array.isArray(product.release_cycles)
+    ? [...product.release_cycles].sort((a, b) =>
+        (b.release_date ?? "").localeCompare(a.release_date ?? ""),
+      )
+    : [];
+  const latest = cycles[0];
+  const vendorName = formatVendorDisplay(product.vendor, product.slug, product.name);
+  const desc = cleanProductDescription(product.description, product.name, product.category);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: product.name,
+    url: canonicalUrl,
+    applicationCategory: formatCategoryName(product.category),
+    operatingSystem: "Cross-platform",
+    description: desc,
+    ...(latest?.latest_version || latest?.cycle
+      ? { softwareVersion: latest.latest_version || latest.cycle }
+      : {}),
+    ...(latest?.release_date ? { datePublished: latest.release_date } : {}),
+    ...(product.homepage_url ? { sameAs: product.homepage_url } : {}),
+    publisher: {
+      "@type": "Organization",
+      name: vendorName,
+    },
+  };
+}
+
 const CATALOG_SELECT_FIELDS =
   "id, name, slug, vendor, category, homepage_url, release_cycles(id, cycle, release_date, eol_date, status, latest_version)";
 
@@ -313,11 +471,28 @@ export async function getSources() {
   }
 }
 
+export interface EnrichedProvenanceRecord {
+  id: number;
+  entity_type: string;
+  entity_id: number;
+  source_name: string;
+  source_url: string | null;
+  fetched_at: string;
+  confidence_score: number;
+  license: string | null;
+  notes: string;
+  productName: string | null;
+  productSlug: string | null;
+  productVendor: string | null;
+  productHomepageUrl: string | null;
+  cycleLabel: string | null;
+}
+
 export async function getProvenance(options?: {
   source?: string;
   entityType?: string;
   limit?: number;
-}) {
+}): Promise<EnrichedProvenanceRecord[]> {
   let query = supabase.from("provenance_records").select("*");
   if (options?.source && options.source !== "all") {
     query = query.eq("source_name", options.source);
@@ -326,10 +501,101 @@ export async function getProvenance(options?: {
     query = query.eq("entity_type", options.entityType);
   }
   const { data, error } = await query
-    .order("id", { ascending: true })
-    .limit(options?.limit ?? 1000);
+    .order("id", { ascending: false })
+    .limit(options?.limit ?? 500);
   if (error) throw error;
-  return data ?? [];
+  const rows = data ?? [];
+  if (rows.length === 0) return [];
+
+  const productEntityIds = Array.from(
+    new Set(rows.filter((r) => r.entity_type === "product").map((r) => r.entity_id)),
+  ).slice(0, 300);
+  const cycleEntityIds = Array.from(
+    new Set(rows.filter((r) => r.entity_type === "release_cycle").map((r) => r.entity_id)),
+  ).slice(0, 300);
+
+  const [prodRes, cycRes] = await Promise.all([
+    productEntityIds.length > 0
+      ? supabase
+          .from("products")
+          .select("id, name, slug, vendor, homepage_url")
+          .in("id", productEntityIds)
+      : Promise.resolve({ data: [] }),
+    cycleEntityIds.length > 0
+      ? supabase
+          .from("release_cycles")
+          .select("id, cycle, products(id, name, slug, vendor, homepage_url)")
+          .in("id", cycleEntityIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const prodMap = new Map<
+    number,
+    { name: string; slug: string; vendor: string; homepage_url: string | null }
+  >();
+  for (const p of Array.isArray(prodRes.data) ? prodRes.data : []) {
+    prodMap.set(p.id, {
+      name: p.name,
+      slug: p.slug,
+      vendor: formatVendorDisplay(p.vendor, p.slug, p.name),
+      homepage_url: p.homepage_url,
+    });
+  }
+
+  const cycMap = new Map<
+    number,
+    {
+      cycle: string;
+      product: { name: string; slug: string; vendor: string; homepage_url: string | null } | null;
+    }
+  >();
+  for (const c of Array.isArray(cycRes.data) ? cycRes.data : []) {
+    const rawProd = Array.isArray(c.products) ? c.products[0] : c.products;
+    cycMap.set(c.id, {
+      cycle: c.cycle,
+      product: rawProd
+        ? {
+            name: rawProd.name,
+            slug: rawProd.slug,
+            vendor: formatVendorDisplay(rawProd.vendor, rawProd.slug, rawProd.name),
+            homepage_url: rawProd.homepage_url,
+          }
+        : null,
+    });
+  }
+
+  return rows.map((r) => {
+    if (r.entity_type === "product") {
+      const p = prodMap.get(r.entity_id);
+      return {
+        ...r,
+        productName: p?.name ?? null,
+        productSlug: p?.slug ?? null,
+        productVendor: p?.vendor ?? null,
+        productHomepageUrl: p?.homepage_url ?? null,
+        cycleLabel: null,
+      };
+    }
+    if (r.entity_type === "release_cycle") {
+      const c = cycMap.get(r.entity_id);
+      return {
+        ...r,
+        productName: c?.product?.name ?? null,
+        productSlug: c?.product?.slug ?? null,
+        productVendor: c?.product?.vendor ?? null,
+        productHomepageUrl: c?.product?.homepage_url ?? null,
+        cycleLabel: c?.cycle ?? null,
+      };
+    }
+    return {
+      ...r,
+      productName: null,
+      productSlug: null,
+      productVendor: null,
+      productHomepageUrl: null,
+      cycleLabel: null,
+    };
+  });
 }
 
 export async function getProvenanceSources(): Promise<string[]> {

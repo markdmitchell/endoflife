@@ -25,9 +25,21 @@ export interface SbomParsedEnvironment {
   migration_status: "In Progress" | "Migration Planned" | "No Action Needed";
   business_owner?: string;
   sourceType: InventorySourceType;
+  purl?: string;
+  distroBackport?: {
+    distroLabel: string;
+    distroEolDate: string;
+  };
+  osvAdvisories?: {
+    vulnCount: number;
+    advisoryIds: string[];
+    topSummary: string | null;
+  };
   threatIntel: ThreatIntelRecord;
   riskAccepted?: {
     approvedBy: string;
+    approvedByUserId?: string;
+    isVerifiedIdentity?: boolean;
     expiresAt: string;
     compensatingControl: string;
     acceptedAt: string;
@@ -40,7 +52,7 @@ export interface SbomParseResult {
   documentName?: string;
   totalComponentsFound: number;
   matchedEnvironments: SbomParsedEnvironment[];
-  unmatchedComponents: Array<{ name: string; version: string }>;
+  unmatchedComponents: Array<{ name: string; version: string; purl?: string }>;
 }
 
 interface ScannerPackage {
@@ -48,6 +60,8 @@ interface ScannerPackage {
   version?: string | number;
   versionInfo?: string | number;
   description?: string;
+  purl?: string;
+  externalRefs?: Array<{ referenceType?: string; referenceLocator?: string }>;
   Name?: string;
   Version?: string | number;
 }
@@ -84,6 +98,95 @@ function calculateRisk(eolDate: string | null): {
     return { risk_level: "HIGH", days_to_eol: days, phase: "Security Support (< 6 Mo)" };
   }
   return { risk_level: "LOW", days_to_eol: days, phase: "Active Support" };
+}
+
+const DISTRO_EOL_BASELINES: Record<string, { label: string; eolDate: string }> = {
+  "ubuntu-18.04": { label: "Ubuntu 18.04", eolDate: "2023-05-31" },
+  "ubuntu-20.04": { label: "Ubuntu 20.04", eolDate: "2025-05-29" },
+  "ubuntu-22.04": { label: "Ubuntu 22.04 LTS", eolDate: "2027-06-01" },
+  "ubuntu-24.04": { label: "Ubuntu 24.04 LTS", eolDate: "2029-05-31" },
+  "debian-10": { label: "Debian 10 (Buster)", eolDate: "2024-06-30" },
+  "debian-11": { label: "Debian 11 (Bullseye)", eolDate: "2026-08-31" },
+  "debian-12": { label: "Debian 12 (Bookworm)", eolDate: "2028-06-10" },
+  "rhel-7": { label: "RHEL 7", eolDate: "2024-06-30" },
+  "rhel-8": { label: "RHEL 8", eolDate: "2029-05-31" },
+  "rhel-9": { label: "RHEL 9", eolDate: "2032-05-31" },
+  "amzn-2": { label: "Amazon Linux 2", eolDate: "2026-06-30" },
+  "amzn-2023": { label: "Amazon Linux 2023", eolDate: "2028-03-15" },
+  "alpine-3.18": { label: "Alpine 3.18", eolDate: "2025-05-09" },
+  "alpine-3.19": { label: "Alpine 3.19", eolDate: "2025-11-01" },
+  "alpine-3.20": { label: "Alpine 3.20", eolDate: "2026-04-01" },
+  "alpine-3.21": { label: "Alpine 3.21", eolDate: "2026-11-01" },
+  "alpine-3.22": { label: "Alpine 3.22", eolDate: "2027-05-01" },
+};
+
+/**
+ * Recognizes Linux distribution backported package qualifiers from PURLs
+ * (`pkg:deb/ubuntu/openssl@1.1.1f-1ubuntu2.22?distro=ubuntu-22.04`) and OS
+ * version suffixes (`+deb12u8`, `.el9_4`, `.amzn2023`) so container packages
+ * maintained by an active LTS OS are evaluated against the distro's support window.
+ */
+export function detectDistroBackport(
+  version: string,
+  purl?: string,
+): {
+  distroKey: string;
+  distroLabel: string;
+  distroEolDate: string;
+  upstreamVersion: string;
+} | null {
+  // Clean epoch (`1:1.1.1f-...` -> `1.1.1f-...`) and extract upstream version prefix
+  const withoutEpoch = version.trim().replace(/^\d+:/, "");
+  const upstreamVersion = withoutEpoch.split(/[-+~]/)[0] || withoutEpoch;
+
+  let detectedKey: string | null = null;
+  const lowerPurl = (purl || "").toLowerCase();
+  const lowerVer = withoutEpoch.toLowerCase();
+
+  // 1. Explicit PURL `?distro=` qualifier
+  const distroParam = lowerPurl.match(/[?&]distro=([a-z0-9._-]+)/);
+  if (distroParam) {
+    const rawDistro = distroParam[1]!;
+    if (DISTRO_EOL_BASELINES[rawDistro]) {
+      detectedKey = rawDistro;
+    } else if (/^ubuntu-(20\.04|22\.04|24\.04|18\.04)/.test(rawDistro)) {
+      detectedKey = rawDistro.slice(0, 12);
+    } else if (/^debian-(10|11|12)/.test(rawDistro)) {
+      detectedKey = rawDistro.match(/^debian-\d+/)![0];
+    } else if (/^(rhel|centos|rocky|almalinux)-(7|8|9)/.test(rawDistro)) {
+      const maj = rawDistro.match(/-(7|8|9)/)![1]!;
+      detectedKey = `rhel-${maj}`;
+    } else if (/^alpine-(3\.\d+)/.test(rawDistro)) {
+      detectedKey = rawDistro.match(/^alpine-3\.\d+/)![0];
+    }
+  }
+
+  // 2. Version suffix patterns (`~22.04`, `ubuntu0.24.04`, `+deb12u`, `.el9`, `.amzn2023`)
+  if (!detectedKey) {
+    const ubuVer = lowerVer.match(/(?:~|ubuntu\d*\.)(18\.04|20\.04|22\.04|24\.04)/);
+    if (ubuVer) {
+      detectedKey = `ubuntu-${ubuVer[1]}`;
+    } else if (/\+deb(10|11|12)u/.test(lowerVer)) {
+      detectedKey = `debian-${lowerVer.match(/\+deb(10|11|12)u/)![1]}`;
+    } else if (/\.el(7|8|9)(?:_|\b|\.)/.test(lowerVer)) {
+      detectedKey = `rhel-${lowerVer.match(/\.el(7|8|9)/)![1]}`;
+    } else if (/\.amzn2023\b/.test(lowerVer)) {
+      detectedKey = "amzn-2023";
+    } else if (/\.amzn2\b/.test(lowerVer)) {
+      detectedKey = "amzn-2";
+    }
+  }
+
+  if (!detectedKey) return null;
+  const baseline = DISTRO_EOL_BASELINES[detectedKey];
+  if (!baseline) return null;
+
+  return {
+    distroKey: detectedKey,
+    distroLabel: baseline.label,
+    distroEolDate: baseline.eolDate,
+    upstreamVersion,
+  };
 }
 
 /**
@@ -132,6 +235,7 @@ export function parseSbom(
   const extracted: Array<{
     name: string;
     version: string;
+    purl?: string | undefined;
     description?: string | undefined;
     environment?: string | undefined;
     owner?: string | undefined;
@@ -167,6 +271,7 @@ export function parseSbom(
         extracted.push({
           name: c.name,
           version: String(c.version).trim(),
+          purl: typeof c.purl === "string" ? c.purl : undefined,
           description: c.description,
         });
       }
@@ -183,9 +288,13 @@ export function parseSbom(
     for (const p of packages) {
       const ver = p.versionInfo || p.version;
       if (p.name && ver) {
+        const purlRef = Array.isArray(p.externalRefs)
+          ? p.externalRefs.find((r) => r.referenceType === "purl")?.referenceLocator
+          : undefined;
         extracted.push({
           name: p.name,
           version: String(ver).trim(),
+          purl: purlRef,
           description: p.description,
         });
       }
@@ -221,6 +330,7 @@ export function parseSbom(
         extracted.push({
           name: a.name,
           version: String(a.version).trim(),
+          purl: typeof a.purl === "string" ? a.purl : undefined,
         });
       }
     }
@@ -236,7 +346,8 @@ export function parseSbom(
   let itemCounter = 0;
   for (const item of extracted) {
     const cleanName = normalizeSbomName(item.name);
-    const ver = item.version;
+    const backport = detectDistroBackport(item.version, item.purl);
+    const ver = backport ? backport.upstreamVersion : item.version;
 
     // Search catalog
     const matchedProduct = catalog.find((p) => {
@@ -295,10 +406,39 @@ export function parseSbom(
       }
     }
 
+    // Apply parent OS distribution backport horizon when package is distro-maintained
+    let activeBackport: SbomParsedEnvironment["distroBackport"] | undefined = undefined;
+    if (backport && (matchedProduct || builtinMatchedName)) {
+      const distroRisk = calculateRisk(backport.distroEolDate);
+      // If the parent Linux distro is still supported (or outlasts upstream), govern by distro lifecycle
+      if (distroRisk.days_to_eol >= 0 || !eolDate) {
+        eolDate = backport.distroEolDate;
+        activeBackport = {
+          distroLabel: backport.distroLabel,
+          distroEolDate: backport.distroEolDate,
+        };
+        targetUpgrade = `Maintained via ${backport.distroLabel} security backports`;
+      }
+    }
+
     const effectivePlatformName = matchedProduct?.name || builtinMatchedName || cleanName;
     const risk = calculateRisk(eolDate);
     const isEol = risk.risk_level === "CRITICAL (EOL)";
-    const threatIntel = getThreatIntel(effectivePlatformName, ver, isEol);
+    // Distro-backported packages on an active LTS OS receive vendor backport patches rather than upstream EOL KEVs
+    const rawIntel = getThreatIntel(
+      effectivePlatformName,
+      activeBackport ? `${ver}-backport` : ver,
+      isEol,
+    );
+    const threatIntel: ThreatIntelRecord =
+      activeBackport && !isEol
+        ? {
+            ...rawIntel,
+            hasCisaKev: false,
+            knownExploitedCves: [],
+            complianceImpacts: [],
+          }
+        : rawIntel;
 
     // If neither catalog product, built-in runtime rule, nor active threat intel matches, record as unmatched
     if (
@@ -308,7 +448,11 @@ export function parseSbom(
       threatIntel.knownExploitedCves.length === 0 &&
       !threatIntel.commercialBridge
     ) {
-      result.unmatchedComponents.push({ name: item.name, version: item.version });
+      result.unmatchedComponents.push({
+        name: item.name,
+        version: item.version,
+        ...(item.purl ? { purl: item.purl } : {}),
+      });
       continue;
     }
 
@@ -330,16 +474,22 @@ export function parseSbom(
     result.matchedEnvironments.push({
       id: `sbom-${Date.now()}-${itemCounter}`,
       platform: matchedProduct?.name || builtinMatchedName || item.name,
-      version: ver,
+      version: item.version,
       deployment_env: item.environment || envName,
       eol_date: eolDate,
-      lifecycle_phase: risk.phase,
+      lifecycle_phase: activeBackport
+        ? `Distro Backport (${activeBackport.distroLabel})`
+        : risk.phase,
       days_to_eol: risk.days_to_eol,
       risk_level: finalRiskLevel,
-      target_upgrade_path: threatIntel.recommendedUpgrade?.targetVersion || targetUpgrade,
+      target_upgrade_path: activeBackport
+        ? targetUpgrade
+        : threatIntel.recommendedUpgrade?.targetVersion || targetUpgrade,
       migration_status,
       business_owner: item.owner || "SecOps / DevSecOps Pipeline",
       sourceType: result.format,
+      ...(item.purl ? { purl: item.purl } : {}),
+      ...(activeBackport ? { distroBackport: activeBackport } : {}),
       threatIntel,
     });
   }

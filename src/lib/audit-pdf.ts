@@ -189,6 +189,14 @@ export function computeAuditAttestationId(
   return `EOL-ATTEST-${part1.slice(0, 4)}-${part2.slice(0, 4)}`;
 }
 
+export interface ExecutiveAuditPdfOptions {
+  sbomScope?: {
+    totalComponentsFound: number;
+    matchedCount: number;
+    unmatchedCount: number;
+  };
+}
+
 /**
  * Generates print-ready HTML for the Executive PDF Audit Brief
  */
@@ -196,6 +204,7 @@ export function generateExecutiveAuditHtml(
   fleetName: string,
   environments: SbomParsedEnvironment[],
   records: ActionRecords = {},
+  options?: ExecutiveAuditPdfOptions,
 ): string {
   const summary = calculateFleetRiskGrade(environments, records);
   const attestationId = computeAuditAttestationId(fleetName, environments, records);
@@ -649,6 +658,14 @@ export function generateExecutiveAuditHtml(
     </div>
   </div>
 
+  ${
+    options?.sbomScope && options.sbomScope.unmatchedCount > 0
+      ? `<div style="margin-bottom: 16px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 10px 12px; font-size: 8.5pt; color: #334155;">
+      <strong>SBOM Scope Coverage Disclosure:</strong> Evaluated <strong>${options.sbomScope.matchedCount}</strong> core infrastructure &amp; runtime components out of <strong>${options.sbomScope.totalComponentsFound}</strong> total SBOM packages. The remaining <strong>${options.sbomScope.unmatchedCount}</strong> application-layer libraries do not follow calendar-based vendor EOL cycles and should be audited via OSV.dev / SCA CVE scanning.
+    </div>`
+      : ""
+  }
+
   <!-- Regulatory Compliance Checklist -->
   <h3>Regulatory Compliance Alignment</h3>
   <table>
@@ -766,10 +783,16 @@ export function generateExecutiveAuditHtml(
                 : daysLeft <= 30
                   ? ' <span class="badge badge-high">EXPIRING SOON</span>'
                   : "";
+            const identityTag =
+              w.riskAccepted?.isVerifiedIdentity === true
+                ? ' <span class="badge badge-low">JWT Verified</span>'
+                : w.riskAccepted?.isVerifiedIdentity === false
+                  ? ' <span class="badge badge-high">Demo / Unverified</span>'
+                  : "";
             return `<tr>
           <td><strong>${escapeHtml(w.deployment_env)}</strong></td>
           <td>${escapeHtml(w.platform)} ${escapeHtml(w.version)}</td>
-          <td>${escapeHtml(w.riskAccepted?.approvedBy || "SecOps / CISO")}</td>
+          <td>${escapeHtml(w.riskAccepted?.approvedBy || "SecOps / CISO")}${identityTag}</td>
           <td><code>${escapeHtml(expStr)}</code>${expiryBadge}</td>
           <td><em>${escapeHtml(w.riskAccepted?.compensatingControl || "Isolated network VPC; OWASP CRS WAF rules deployed.")}</em></td>
         </tr>`;
@@ -828,9 +851,10 @@ export function printOrSaveAuditPdf(
   fleetName: string,
   environments: SbomParsedEnvironment[],
   records: ActionRecords = {},
+  options?: ExecutiveAuditPdfOptions,
 ): void {
   if (typeof window === "undefined") return;
-  const html = generateExecutiveAuditHtml(fleetName, environments, records);
+  const html = generateExecutiveAuditHtml(fleetName, environments, records, options);
 
   const printWindow = window.open("", "_blank");
   if (!printWindow) {

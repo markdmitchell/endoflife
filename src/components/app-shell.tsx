@@ -30,12 +30,6 @@ const nav = [
   { to: "/admin", label: "Administration", icon: Settings2 },
 ] as const;
 
-const DESIGNATED_ADMIN_EMAILS = [
-  "fragglemark@gmail.com",
-  "markdmitchell@outlook.com",
-  "jbshenberger@gmail.com",
-];
-
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -60,12 +54,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         }
 
         if (mounted) setIsSignedIn(true);
-
-        const email = (user.email ?? "").toLowerCase().trim();
-        if (DESIGNATED_ADMIN_EMAILS.includes(email)) {
-          if (mounted) setIsAdmin(true);
-          return;
-        }
 
         const { data: role } = await supabase
           .from("user_roles")

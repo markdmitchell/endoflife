@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import {
   getProduct,
   getCatalog,
+  buildProductJsonLd,
+  cleanProductDescription,
   formatDate,
   formatCategoryName,
   STATUS_EXPLANATIONS,
@@ -42,18 +44,38 @@ function displayName(slug?: string) {
     .join(" ");
 }
 
-function headMeta(slug?: string) {
-  const safeSlug = resolveCanonicalSlug(slug || "");
-  const name = displayName(safeSlug);
+function headMeta(slug?: string, loadedProduct?: Awaited<ReturnType<typeof getProduct>>) {
+  const safeSlug = resolveCanonicalSlug(slug || loadedProduct?.slug || "");
+  const name = loadedProduct?.name || displayName(safeSlug);
   const canonicalUrl = getCanonicalUrl(`/product/${safeSlug}`);
   const title =
     safeSlug === "python"
       ? "Python EOL Dates & Support Lifecycle | endoflife.tech"
-      : `${name} lifecycle | endoflife.tech`;
+      : `${name} EOL Dates & Support Lifecycle | endoflife.tech`;
+
+  const cycles = Array.isArray(loadedProduct?.release_cycles)
+    ? [...loadedProduct.release_cycles].sort((a, b) =>
+        (b.release_date ?? "").localeCompare(a.release_date ?? ""),
+      )
+    : [];
+  const latestCycle = cycles[0];
+
   const description =
     safeSlug === "python"
       ? "Python end-of-life (EOL) dates and support status for every 3.x release. See which Python versions still receive security fixes and when each branch reaches end of life."
-      : `${name} release and support lifecycle details, including support windows and end-of-life dates.`;
+      : loadedProduct
+        ? `${cleanProductDescription(loadedProduct.description, loadedProduct.name, loadedProduct.category)}${latestCycle ? ` Latest cycle: ${latestCycle.cycle}${latestCycle.eol_date ? ` (EOL ${latestCycle.eol_date})` : ""}.` : ""}`
+        : `${name} release and support lifecycle details, including support windows and end-of-life dates.`;
+
+  const scripts = loadedProduct
+    ? [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(buildProductJsonLd(loadedProduct, canonicalUrl)),
+        },
+      ]
+    : [];
+
   return {
     meta: [
       { title },
@@ -65,6 +87,7 @@ function headMeta(slug?: string) {
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [canonicalLink(`/product/${safeSlug}`)],
+    scripts,
   };
 }
 
@@ -187,9 +210,17 @@ export const Route = createFileRoute("/product/$slug")({
       });
     }
   },
+  loader: async ({ params }) => {
+    try {
+      return await getProduct(resolveCanonicalSlug(params.slug || ""));
+    } catch {
+      return null;
+    }
+  },
   head: (ctx) =>
     headMeta(
       ctx?.params?.slug ?? (ctx as { match?: { params?: { slug?: string } } })?.match?.params?.slug,
+      ctx?.loaderData ?? null,
     ),
   component: ProductPage,
 });
@@ -197,12 +228,14 @@ export const Route = createFileRoute("/product/$slug")({
 function ProductPage() {
   const params = Route.useParams();
   const slug = params?.slug ?? "";
+  const ssrProduct = Route.useLoaderData();
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["product", slug],
     queryFn: () => (slug ? getProduct(slug) : null),
     enabled: Boolean(slug),
+    ...(ssrProduct ? { initialData: ssrProduct } : {}),
     placeholderData: () => {
       const catalog = queryClient.getQueryData<Awaited<ReturnType<typeof getCatalog>>>(["catalog"]);
       if (Array.isArray(catalog)) {

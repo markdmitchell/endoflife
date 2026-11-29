@@ -30,6 +30,7 @@ import { Route as ApiV1BrandsResolveRouteImport } from './routes/api/v1/brands/r
 import { Route as ApiV1FleetsIngestRouteImport } from './routes/api/v1/fleets/ingest'
 import { Route as ApiV1ProductsIndexRouteImport } from './routes/api/v1/products/index'
 import { Route as ApiV1ProductsSlugRouteImport } from './routes/api/v1/products/$slug'
+import { Route as ApiV1VulnsBatchRouteImport } from './routes/api/v1/vulns/batch'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,11 @@ const ApiV1ProductsSlugRoute = ApiV1ProductsSlugRouteImport.update({
   path: '/api/v1/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1VulnsBatchRoute = ApiV1VulnsBatchRouteImport.update({
+  id: '/api/v1/vulns/batch',
+  path: '/api/v1/vulns/batch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/brands/resolve': typeof ApiV1BrandsResolveRoute
   '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/vulns/batch': typeof ApiV1VulnsBatchRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/api/v1/brands/resolve': typeof ApiV1BrandsResolveRoute
   '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/vulns/batch': typeof ApiV1VulnsBatchRoute
   '/api/v1/products': typeof ApiV1ProductsIndexRoute
 }
 export interface FileRoutesById {
@@ -205,6 +213,7 @@ export interface FileRoutesById {
   '/api/v1/brands/resolve': typeof ApiV1BrandsResolveRoute
   '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
+  '/api/v1/vulns/batch': typeof ApiV1VulnsBatchRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
 }
 export interface FileRouteTypes {
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/resolve'
     | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
+    | '/api/v1/vulns/batch'
     | '/api/v1/products/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -253,6 +263,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/resolve'
     | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
+    | '/api/v1/vulns/batch'
     | '/api/v1/products'
   id:
     | '__root__'
@@ -276,6 +287,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/resolve'
     | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
+    | '/api/v1/vulns/batch'
     | '/api/v1/products/'
   fileRoutesById: FileRoutesById
 }
@@ -300,6 +312,7 @@ export interface RootRouteChildren {
   ApiV1BrandsResolveRoute: typeof ApiV1BrandsResolveRoute
   ApiV1FleetsIngestRoute: typeof ApiV1FleetsIngestRoute
   ApiV1ProductsSlugRoute: typeof ApiV1ProductsSlugRoute
+  ApiV1VulnsBatchRoute: typeof ApiV1VulnsBatchRoute
   ApiV1ProductsIndexRoute: typeof ApiV1ProductsIndexRoute
 }
 
@@ -452,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/vulns/batch': {
+      id: '/api/v1/vulns/batch'
+      path: '/api/v1/vulns/batch'
+      fullPath: '/api/v1/vulns/batch'
+      preLoaderRoute: typeof ApiV1VulnsBatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -476,6 +496,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1BrandsResolveRoute: ApiV1BrandsResolveRoute,
   ApiV1FleetsIngestRoute: ApiV1FleetsIngestRoute,
   ApiV1ProductsSlugRoute: ApiV1ProductsSlugRoute,
+  ApiV1VulnsBatchRoute: ApiV1VulnsBatchRoute,
   ApiV1ProductsIndexRoute: ApiV1ProductsIndexRoute,
 }
 export const routeTree = rootRouteImport

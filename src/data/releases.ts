@@ -9,6 +9,22 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.7.0",
+    badge: "Enterprise Architecture, Portfolio Rollup & Governance",
+    releaseDate: "November 29, 2026",
+    title:
+      "SSR & JSON-LD Architecture, Full-Catalog Bulk Sync, Distro-Backport + OSV.dev Scanning & Executive Portfolio Governance",
+    tagline:
+      "Addresses core CTO, CISO, and CIO enterprise readiness gaps across SSR performance, 490-product bulk sync, Linux distro-backport intelligence, live OSV.dev scanning, cross-fleet portfolio forecasting, iCal export, and JWT-verified waiver auditing.",
+    highlights: [
+      "SSR Route Loaders & Schema.org JSON-LD: Added server-rendered route loaders on `/` (`getHomeHighlights`) and `/product/$slug` (`getProduct`) with dynamic `SoftwareApplication` JSON-LD structured data and deferred full-catalog hydration.",
+      "Full-Catalog Bulk Sync & Delta Diffing: Upgraded `/api/sync/cron` (`runScheduledSync`) to ingest all ~490 active upstream products in one `products/full` HTTP request with batched PostgREST upserts and cycle-level diffing (`hasCycleLifecycleChanged`).",
+      "Transparent SBOM Scope, Distro-Backport Intelligence & Live OSV.dev Batch Scan: Surfaced out-of-EOL-scope application libraries transparently, added Linux distro-backport PURL/suffix recognition (Ubuntu, Debian, RHEL, Amazon Linux, Alpine), and added privacy-preserving `POST /api/v1/vulns/batch` OSV.dev advisory lookups.",
+      "Executive Cross-Fleet Portfolio & RFC 5545 iCal Export: Added an Executive Portfolio Overview tab aggregating all fleets (A–F rollup grade, indicative ESU/ELS bridge exposure, 80/20 bottleneck runtimes, 4-quarter horizon, and compliance burn-down snapshots) plus 1-click `.ics` calendar export with 30-day & 7-day alarms.",
+      "JWT-Verified Append-Only Waiver Ledger & Human-Readable Provenance: Bound authenticated waiver approvals to session JWT identity in append-only `waiver_audit_log`, explicitly labeled signed-out demo waivers as unverified, removed hardcoded client admin emails, and redesigned `/provenance` with resolved product/cycle context.",
+    ],
+  },
+  {
     version: "v1.6.0",
     badge: "Catalog UX, Data Truthfulness & Speed",
     releaseDate: "November 28, 2026",

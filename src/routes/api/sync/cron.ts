@@ -21,7 +21,13 @@ export const Route = createFileRoute("/api/sync/cron")({
           );
         }
 
-        const report = await runScheduledSync();
+        const url = new URL(request.url);
+        const modeParam = url.searchParams.get("mode");
+        const maxParam = Number.parseInt(url.searchParams.get("maxProducts") || "", 10);
+        const report = await runScheduledSync({
+          ...(modeParam === "targeted" || modeParam === "bulk" ? { mode: modeParam } : {}),
+          ...(!Number.isNaN(maxParam) && maxParam > 0 ? { maxProducts: maxParam } : {}),
+        });
         return new Response(JSON.stringify(report), {
           status: report.success ? 200 : 207,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json" },

@@ -4,6 +4,30 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.7.0]: November 29, 2026
+
+### 🏛️ Enterprise Architecture, Cross-Fleet Portfolio Rollup, Distro-Backports & Governance
+
+- **SSR Route Loaders, Targeted Queries & Schema.org `JSON-LD` (`src/routes/index.tsx`, `src/routes/product.$slug.tsx`, `src/lib/catalog.ts`)**:
+  - Added server-rendered `loader`s on `/` (`getHomeHighlights()`) and `/product/$slug` (`getProduct()`) for zero-spinner first paint and SEO crawlability, deferring full-catalog hydration until search interaction or idle.
+  - Added dynamic `SoftwareApplication` `application/ld+json` structured data (`buildProductJsonLd`) on product detail pages.
+- **Full-Catalog Bulk Synchronization & Delta Provenance (`src/lib/sync.server.ts`, `src/routes/api/sync/cron.ts`)**:
+  - Upgraded `runScheduledSync` to ingest all ~490 active upstream products in a single `https://endoflife.date/api/v1/products/full` HTTP request with batched PostgREST upserts.
+  - Added `hasCycleLifecycleChanged` delta diffing so unchanged cycles skip redundant `provenance_records` inserts.
+- **Transparent SBOM Coverage, Distro-Backports & Privacy-Preserving OSV.dev (`src/lib/sbom.ts`, `src/lib/osv.server.ts`, `src/routes/api/v1/vulns/batch.ts`)**:
+  - Surfaced out-of-EOL-scope application libraries (`unmatchedComponents`) in a transparent SBOM Scope Coverage banner and Audit PDF disclosure instead of silently dropping them.
+  - Added `detectDistroBackport` recognizing Ubuntu, Debian, RHEL, Amazon Linux, and Alpine PURL qualifiers and version suffixes so backported LTS OS packages are evaluated against their distribution support window rather than false-positive upstream EOL cutoffs.
+  - Added opt-in `POST /api/v1/vulns/batch` querying `api.osv.dev/v1/querybatch` using strictly anonymous `(purl / ecosystem, name, version)` tuples.
+- **Cross-Fleet Executive Portfolio & RFC 5545 `iCal` (`.ics`) Export (`src/components/portfolio-overview.tsx`, `src/lib/ical-export.ts`)**:
+  - Added **Executive Portfolio Overview** tab aggregating across all fleets: portfolio health grade, indicative ESU/ELS bridge spend exposure, top 80/20 bottleneck runtimes, 4-quarter fiscal migration forecast, and historical compliance burn-down snapshots (`fleet_compliance_snapshots`).
+  - Added 1-click `.ics` calendar export with `VALARM` 30-day and 7-day reminders for EOL deadlines and waiver expirations.
+- **JWT-Verified Append-Only Waiver Ledger & Browsable Provenance (`src/lib/governance.functions.ts`, `drizzle/migrations/0009_enterprise_governance_and_history.sql`, `src/routes/provenance.tsx`)**:
+  - Bound authenticated waiver approvals/revocations to session JWT email in append-only `public.waiver_audit_log` (`SELECT, INSERT` only) while explicitly stamping signed-out waivers as `Demo Session (Unverified)`.
+  - Removed hardcoded `DESIGNATED_ADMIN_EMAILS` from client bundles (`app-shell.tsx`, `admin.tsx`), relying strictly on RLS-backed `user_roles` / `has_role`.
+  - Upgraded `/provenance` to load enriched product + cycle records immediately on mount with instant search and pagination.
+
+---
+
 ## [v1.6.0]: November 28, 2026
 
 ### ✨ Catalog UX Overhaul, Data Truthfulness & Streamlined SecOps

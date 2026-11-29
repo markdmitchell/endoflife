@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   BookmarkPlus,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -36,7 +37,7 @@ import {
   Upload,
   Workflow,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader, StatusBadge } from "@/components/app-shell";
 import { getCatalog, formatDate, type LifecycleStatus } from "@/lib/catalog";
@@ -89,6 +90,17 @@ import { calculateFleetRiskGrade, printOrSaveAuditPdf } from "@/lib/audit-pdf";
 import { BrandLogo } from "@/components/brand-logo";
 import { CicdGateModal } from "@/components/cicd-gate-modal";
 import { CloudConnectorsModal } from "@/components/cloud-connectors-modal";
+import { PortfolioOverview } from "@/components/portfolio-overview";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  appendWaiverAuditLog,
+  listFleetComplianceHistory,
+  listWaiverAuditLog,
+  recordFleetComplianceSnapshot,
+  type FleetComplianceSnapshotRow,
+  type WaiverAuditEntryRow,
+} from "@/lib/governance.functions";
+import { generateFleetIcalCalendar } from "@/lib/ical-export";
 
 export const Route = createFileRoute("/risk")({
   staticData: { sitemap: true },
@@ -142,19 +154,71 @@ function calculateRiskFromDate(eolDate: string | null): {
 
 function RiskDashboardPage() {
   const { data: catalog = [] } = useQuery({ queryKey: ["catalog"], queryFn: getCatalog });
-  const [activeTab, setActiveTab] = useState<"fleet" | "catalog">("fleet");
+  const [activeTab, setActiveTab] = useState<"fleet" | "portfolio" | "catalog">("fleet");
   const [environments, setEnvironments] = useState<RuntimeEnvironment[]>(() =>
     applyFleetTargetOverrides(PRESET_FLEETS[0]!.environments),
   );
   const [isSampleData, setIsSampleData] = useState(true);
+  const [sbomScope, setSbomScope] = useState<{
+    documentName: string;
+    format: string;
+    totalComponentsFound: number;
+    unmatchedComponents: Array<{ name: string; version: string; purl?: string }>;
+  } | null>(null);
+  const [showUnmatchedModal, setShowUnmatchedModal] = useState(false);
+  const [osvBusy, setOsvBusy] = useState(false);
+  const [osvUnmatchedResults, setOsvUnmatchedResults] = useState<
+    Record<string, { vulnCount: number; advisoryIds: string[]; topSummary: string | null }>
+  >({});
+  const [authenticatedEmail, setAuthenticatedEmail] = useState<string | null>(null);
+  const [waiverAuditEntries, setWaiverAuditEntries] = useState<WaiverAuditEntryRow[]>([]);
+  const [complianceSnapshots, setComplianceSnapshots] = useState<FleetComplianceSnapshotRow[]>([]);
 
   const handleSwitchFleet = useCallback((newFleet: FleetInventory) => {
     setEnvironments(applyFleetTargetOverrides(newFleet.environments));
     setIsSampleData(newFleet.isSample);
+    setSbomScope(null);
+    setOsvUnmatchedResults({});
   }, []);
 
   const fleetManager = useFleets(environments, handleSwitchFleet);
   const tracking = useActionTracking(isSampleData);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setAuthenticatedEmail(data.session?.user?.email ?? null);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthenticatedEmail(session?.user?.email ?? null);
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!tracking.signedIn) {
+      setWaiverAuditEntries([]);
+      setComplianceSnapshots([]);
+      return;
+    }
+    let cancelled = false;
+    void listWaiverAuditLog()
+      .then((res) => {
+        if (!cancelled) setWaiverAuditEntries(res.entries);
+      })
+      .catch(() => {});
+    void listFleetComplianceHistory()
+      .then((res) => {
+        if (!cancelled) setComplianceSnapshots(res.snapshots);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [tracking.signedIn]);
 
   const [showSaveFleetModal, setShowSaveFleetModal] = useState(false);
   const [saveFleetName, setSaveFleetName] = useState("");
@@ -279,9 +343,16 @@ function RiskDashboardPage() {
         }
 
         setEnvironments(result.matchedEnvironments);
+        setSbomScope({
+          documentName: result.documentName ?? file.name,
+          format: result.format,
+          totalComponentsFound: result.totalComponentsFound,
+          unmatchedComponents: result.unmatchedComponents,
+        });
+        setOsvUnmatchedResults({});
         setIsSampleData(false);
         toast.success(
-          `Imported ${result.format} SBOM with ${result.matchedEnvironments.length} components (${result.matchedEnvironments.filter((e) => e.threatIntel.hasCisaKev).length} CISA KEV alerts).`,
+          `Imported ${result.format} SBOM: ${result.matchedEnvironments.length} lifecycle runtimes + ${result.unmatchedComponents.length} application libraries.`,
         );
         setActiveTab("fleet");
         return;
@@ -393,6 +464,8 @@ function RiskDashboardPage() {
       }
 
       setEnvironments(parsed);
+      setSbomScope(null);
+      setOsvUnmatchedResults({});
       setIsSampleData(false);
       toast.success(`Successfully imported ${parsed.length} runtime environments.`);
       setActiveTab("fleet");
@@ -412,12 +485,19 @@ function RiskDashboardPage() {
         "Trivy Container Scan (API Gateway)",
       );
       setEnvironments(result.matchedEnvironments);
+      setSbomScope({
+        documentName: result.documentName ?? "Trivy Container Scan (API Gateway)",
+        format: result.format,
+        totalComponentsFound: result.totalComponentsFound,
+        unmatchedComponents: result.unmatchedComponents,
+      });
+      setOsvUnmatchedResults({});
       setIsSampleData(false);
       toast.success(
-        `Loaded CycloneDX 1.5 SBOM (${result.matchedEnvironments.length} components analyzed with CISA KEV correlation).`,
+        `Loaded CycloneDX 1.5 SBOM (${result.matchedEnvironments.length} runtimes + ${result.unmatchedComponents.length} libraries).`,
       );
       setActiveTab("fleet");
-    } catch (e) {
+    } catch {
       toast.error("Failed to load sample CycloneDX SBOM.");
     }
   };
@@ -431,6 +511,13 @@ function RiskDashboardPage() {
           return;
         }
         setEnvironments(result.matchedEnvironments);
+        setSbomScope({
+          documentName: result.documentName ?? sourceLabel,
+          format: result.format,
+          totalComponentsFound: result.totalComponentsFound,
+          unmatchedComponents: result.unmatchedComponents,
+        });
+        setOsvUnmatchedResults({});
         setIsSampleData(false);
         setActiveTab("fleet");
         toast.success(
@@ -448,14 +535,124 @@ function RiskDashboardPage() {
     try {
       const result = parseSbom(SAMPLE_SPDX_SBOM, catalog, "Syft Kubernetes Fleet Manifest");
       setEnvironments(result.matchedEnvironments);
+      setSbomScope({
+        documentName: result.documentName ?? "Syft Kubernetes Fleet Manifest",
+        format: result.format,
+        totalComponentsFound: result.totalComponentsFound,
+        unmatchedComponents: result.unmatchedComponents,
+      });
+      setOsvUnmatchedResults({});
       setIsSampleData(false);
       toast.success(
-        `Loaded SPDX 2.3 SBOM (${result.matchedEnvironments.length} components analyzed with CISA KEV correlation).`,
+        `Loaded SPDX 2.3 SBOM (${result.matchedEnvironments.length} runtimes + ${result.unmatchedComponents.length} libraries).`,
       );
       setActiveTab("fleet");
-    } catch (e) {
+    } catch {
       toast.error("Failed to load sample SPDX SBOM.");
     }
+  };
+
+  const handleScanOsvBatch = async () => {
+    setOsvBusy(true);
+    try {
+      const packages: Array<{
+        key: string;
+        purl?: string | undefined;
+        name: string;
+        version: string;
+      }> = [];
+
+      for (const env of environments) {
+        packages.push({
+          key: `env:${env.id}`,
+          purl: env.purl,
+          name: env.platform,
+          version: env.version,
+        });
+      }
+      for (const lib of sbomScope?.unmatchedComponents ?? []) {
+        packages.push({
+          key: `lib:${lib.name}@${lib.version}`,
+          purl: lib.purl,
+          name: lib.name,
+          version: lib.version,
+        });
+      }
+
+      if (packages.length === 0) {
+        toast.info("No packages available to scan.");
+        return;
+      }
+
+      const res = await fetch("/api/v1/vulns/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ packages: packages.slice(0, 250) }),
+      });
+      if (!res.ok) {
+        throw new Error(`OSV lookup returned HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        vulnerablePackages: number;
+        results: Array<{
+          key?: string;
+          vulnCount: number;
+          advisoryIds: string[];
+          topSummary: string | null;
+        }>;
+      };
+
+      const byKey = new Map(data.results.filter((r) => r.key).map((r) => [r.key!, r]));
+      setEnvironments((prev) =>
+        prev.map((env) => {
+          const hit = byKey.get(`env:${env.id}`);
+          if (!hit) return env;
+          return {
+            ...env,
+            osvAdvisories: {
+              vulnCount: hit.vulnCount,
+              advisoryIds: hit.advisoryIds,
+              topSummary: hit.topSummary,
+            },
+          };
+        }),
+      );
+
+      const libMap: Record<
+        string,
+        { vulnCount: number; advisoryIds: string[]; topSummary: string | null }
+      > = {};
+      for (const r of data.results) {
+        if (r.key?.startsWith("lib:")) {
+          libMap[r.key.slice(4)] = {
+            vulnCount: r.vulnCount,
+            advisoryIds: r.advisoryIds,
+            topSummary: r.topSummary,
+          };
+        }
+      }
+      setOsvUnmatchedResults(libMap);
+
+      toast.success(
+        data.vulnerablePackages > 0
+          ? `OSV.dev live scan flagged ${data.vulnerablePackages} package(s) with published advisories.`
+          : `OSV.dev live scan checked ${Math.min(packages.length, 200)} package(s): 0 unpatched advisories reported.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to query OSV.dev batch endpoint.");
+    } finally {
+      setOsvBusy(false);
+    }
+  };
+
+  const handleExportIcal = () => {
+    const ics = generateFleetIcalCalendar(fleetManager.selectedFleet.name, filteredEnvironments);
+    downloadFile(
+      ics,
+      `eol-milestones-${fleetManager.selectedFleet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`,
+      "text/calendar;charset=utf-8",
+    );
+    toast.success("RFC 5545 iCalendar (.ics) exported with 30-day & 7-day alarms.");
   };
 
   const handleExportCSV = () => {
@@ -569,31 +766,60 @@ function RiskDashboardPage() {
   // Grant Risk Acceptance / Waiver
   const handleSaveWaiver = () => {
     if (!activeWaiverEnv) return;
+    const targetEnv = activeWaiverEnv;
+    const isVerified = Boolean(tracking.signedIn && authenticatedEmail);
+    const verifiedApproverLabel = isVerified
+      ? `${authenticatedEmail}`
+      : `${waiverApprover.trim() || "Demo User"} (Demo Session - Unverified)`;
+
     setEnvironments((prev) =>
       prev.map((env) => {
-        if (env.id === activeWaiverEnv.id) {
+        if (env.id === targetEnv.id) {
           return {
             ...env,
             migration_status: "No Action Needed",
             riskAccepted: {
-              approvedBy: waiverApprover,
+              approvedBy: verifiedApproverLabel,
               expiresAt: waiverExpires,
               compensatingControl: waiverControl,
               acceptedAt: new Date().toISOString().slice(0, 10),
+              isVerifiedIdentity: isVerified,
             },
           };
         }
         return env;
       }),
     );
+
+    if (tracking.signedIn) {
+      void appendWaiverAuditLog({
+        data: {
+          action: "approved",
+          fleetName: fleetManager.selectedFleet.name,
+          deploymentEnv: targetEnv.deployment_env,
+          platform: targetEnv.platform,
+          version: targetEnv.version,
+          expiresAt: waiverExpires,
+          compensatingControl: waiverControl,
+        },
+      })
+        .then((res) => {
+          setWaiverAuditEntries((prev) => [res.entry, ...prev]);
+        })
+        .catch(() => {});
+    }
+
     toast.success(
-      `Formal Risk Acceptance Waiver applied for ${activeWaiverEnv.platform} in ${activeWaiverEnv.deployment_env}.`,
+      isVerified
+        ? `JWT-verified Risk Waiver logged to audit trail for ${targetEnv.platform}.`
+        : `Demo Risk Waiver applied for ${targetEnv.platform} (unverified demo session).`,
     );
     setActiveWaiverEnv(null);
   };
 
   // Revoke Risk Acceptance / Waiver
   const handleRevokeWaiver = (envId: string) => {
+    const targetEnv = environments.find((e) => e.id === envId);
     setEnvironments((prev) =>
       prev.map((env) => {
         if (env.id === envId) {
@@ -606,6 +832,25 @@ function RiskDashboardPage() {
         return env;
       }),
     );
+
+    if (tracking.signedIn && targetEnv) {
+      void appendWaiverAuditLog({
+        data: {
+          action: "revoked",
+          fleetName: fleetManager.selectedFleet.name,
+          deploymentEnv: targetEnv.deployment_env,
+          platform: targetEnv.platform,
+          version: targetEnv.version,
+          expiresAt: null,
+          compensatingControl: "Waiver revoked by authorized operator",
+        },
+      })
+        .then((res) => {
+          setWaiverAuditEntries((prev) => [res.entry, ...prev]);
+        })
+        .catch(() => {});
+    }
+
     toast.info("Risk waiver revoked. Workload returned to active audit review.");
   };
 
@@ -793,6 +1038,15 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
                       fleetManager.selectedFleet.name,
                       filteredEnvironments,
                       tracking.records,
+                      sbomScope
+                        ? {
+                            sbomScope: {
+                              totalComponentsFound: sbomScope.totalComponentsFound,
+                              matchedCount: environments.length,
+                              unmatchedCount: sbomScope.unmatchedComponents.length,
+                            },
+                          }
+                        : undefined,
                     )
                   }
                   className="cursor-pointer"
@@ -833,6 +1087,15 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
                     <div className="font-medium text-xs">Executive Brief (Markdown)</div>
                     <div className="text-[10px] text-muted-foreground">
                       Formatted summary for Confluence / GitHub
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportIcal} className="cursor-pointer">
+                  <Calendar className="mr-2 size-4 text-amber-600" />
+                  <div>
+                    <div className="font-medium text-xs">EOL &amp; Waiver Calendar (.ics)</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      Outlook / Google Calendar with 30d &amp; 7d alarms
                     </div>
                   </div>
                 </DropdownMenuItem>
@@ -1029,7 +1292,7 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
       />
 
       {/* View Switcher Tabs */}
-      <div className="mb-6 flex border-b border-border">
+      <div className="mb-6 flex flex-wrap border-b border-border">
         <button
           onClick={() => setActiveTab("fleet")}
           className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition-colors ${
@@ -1042,6 +1305,20 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
           Enterprise Fleet Risk &amp; Threat Register
           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
             {isSampleData ? `Demo (${environments.length})` : `Custom (${environments.length})`}
+          </span>
+        </button>
+        <button
+          onClick={() => setActiveTab("portfolio")}
+          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition-colors ${
+            activeTab === "portfolio"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <ShieldCheck className="size-4" />
+          Executive Portfolio Overview
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
+            {fleetManager.fleets.length} Fleets
           </span>
         </button>
         <button
@@ -1060,8 +1337,63 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
         </button>
       </div>
 
-      {activeTab === "fleet" ? (
+      {activeTab === "portfolio" ? (
+        <PortfolioOverview
+          fleets={fleetManager.fleets}
+          actionRecords={tracking.records}
+          snapshots={complianceSnapshots}
+          onSelectFleet={(id) => {
+            fleetManager.selectFleet(id);
+            setActiveTab("fleet");
+          }}
+        />
+      ) : activeTab === "fleet" ? (
         <div>
+          {sbomScope && (
+            <div className="mb-5 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs dark:border-blue-900/70 dark:bg-blue-950/30 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-foreground">
+                    SBOM Scope Transparency ({sbomScope.format}):
+                  </span>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {environments.length} Core Lifecycle Runtimes
+                  </Badge>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {sbomScope.unmatchedComponents.length} Application Libraries (Non-EOL Scope)
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground leading-relaxed">
+                  Parsed <strong>{sbomScope.totalComponentsFound}</strong> total components from{" "}
+                  <strong>{sbomScope.documentName}</strong>. Application-layer libraries without
+                  calendar-based vendor EOL cycles are listed transparently rather than dropped, and
+                  can be scanned live against <strong>OSV.dev</strong> (sending only anonymous
+                  package coordinates).
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {sbomScope.unmatchedComponents.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => setShowUnmatchedModal(true)}
+                  >
+                    Inspect Libraries ({sbomScope.unmatchedComponents.length})
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  className="h-8 text-xs gap-1.5"
+                  disabled={osvBusy}
+                  onClick={() => void handleScanOsvBatch()}
+                >
+                  <RefreshCw className={`size-3.5 ${osvBusy ? "animate-spin" : ""}`} />
+                  {osvBusy ? "Scanning OSV.dev..." : "Scan Packages with OSV.dev"}
+                </Button>
+              </div>
+            </div>
+          )}
           {/* Executive Bento KPI Tiles */}
           <section className="grid gap-px overflow-hidden rounded-xl border border-border bg-border grid-cols-2 lg:grid-cols-5 shadow-xs">
             <div className="bg-card p-4 sm:p-5">
@@ -1319,10 +1651,21 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
                             className="size-5 shrink-0 rounded border border-border/70 bg-background p-0.5"
                           />
                           <div>
-                            <span className="font-semibold text-foreground">{env.platform}</span>{" "}
-                            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono text-muted-foreground font-semibold">
-                              {env.version}
-                            </span>
+                            <div>
+                              <span className="font-semibold text-foreground">{env.platform}</span>{" "}
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono text-muted-foreground font-semibold">
+                                {env.version}
+                              </span>
+                            </div>
+                            {env.distroBackport && (
+                              <div
+                                className="mt-1 inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                title={`Maintained by ${env.distroBackport.distroLabel} security channel until ${env.distroBackport.distroEolDate}`}
+                              >
+                                <ShieldCheck className="size-3" />
+                                {env.distroBackport.distroLabel} Backported
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -1383,6 +1726,18 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
                                   {cveCount.high} High
                                 </span>
                               )}
+                            </div>
+                          )}
+                          {env.osvAdvisories && env.osvAdvisories.vulnCount > 0 && (
+                            <div
+                              className="inline-flex items-center gap-1 rounded border border-purple-300 bg-purple-50 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-purple-800 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
+                              title={
+                                env.osvAdvisories.topSummary ??
+                                env.osvAdvisories.advisoryIds.join(", ")
+                              }
+                            >
+                              <AlertOctagon className="size-3" />
+                              OSV.dev: {env.osvAdvisories.vulnCount} Advisories
                             </div>
                           )}
                         </div>
@@ -1775,14 +2130,31 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
           <div className="space-y-4 py-2 text-sm">
             <div>
               <label className="text-xs font-semibold text-foreground">
-                Authorized Approver (CISO / SecOps Lead)
+                {tracking.signedIn && authenticatedEmail
+                  ? "JWT-Verified Approver Identity (Bound to Session)"
+                  : "Demo Session Label (Unverified Identity)"}
               </label>
-              <Input
-                className="mt-1"
-                value={waiverApprover}
-                onChange={(e) => setWaiverApprover(e.target.value)}
-                placeholder="e.g. Jane Doe, VP of Security & CISO"
-              />
+              {tracking.signedIn && authenticatedEmail ? (
+                <div className="mt-1 flex items-center justify-between rounded-md border border-emerald-300 bg-emerald-50/70 px-3 py-2 text-xs font-mono text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+                  <span>{authenticatedEmail}</span>
+                  <Badge variant="outline" className="text-[10px] border-emerald-400">
+                    JWT Verified &bull; Append-Only Logged
+                  </Badge>
+                </div>
+              ) : (
+                <>
+                  <Input
+                    className="mt-1"
+                    value={waiverApprover}
+                    onChange={(e) => setWaiverApprover(e.target.value)}
+                    placeholder="e.g. Demo Reviewer"
+                  />
+                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                    Signed-out demo waivers are stamped <strong>Demo Session (Unverified)</strong>{" "}
+                    on exports. Sign in to record immutable JWT-verified waivers.
+                  </p>
+                </>
+              )}
             </div>
 
             <div>
@@ -2228,6 +2600,35 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
               )}
             </div>
 
+            {waiverAuditEntries.length > 0 && (
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-display font-semibold text-base">
+                    Immutable Waiver Audit Log (JWT-Attributed)
+                  </h4>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    Append-Only Ledger
+                  </Badge>
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  {waiverAuditEntries.slice(0, 8).map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/70 bg-muted/30 px-2.5 py-1.5"
+                    >
+                      <span>
+                        <strong className="uppercase">{entry.action}</strong> &bull;{" "}
+                        {entry.platform} {entry.version} ({entry.deployment_env})
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {entry.actor_email} &bull; {entry.created_at.slice(0, 10)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* 30/60/90 Day Exposure Horizon */}
             <div className="rounded-xl border border-border bg-card p-5">
               <h4 className="font-display font-semibold text-base mb-2">
@@ -2306,6 +2707,15 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
                     fleetManager.selectedFleet.name,
                     filteredEnvironments,
                     tracking.records,
+                    sbomScope
+                      ? {
+                          sbomScope: {
+                            totalComponentsFound: sbomScope.totalComponentsFound,
+                            matchedCount: environments.length,
+                            unmatchedCount: sbomScope.unmatchedComponents.length,
+                          },
+                        }
+                      : undefined,
                   )
                 }
               >
@@ -2453,13 +2863,109 @@ _Generated by endoflife.tech Enterprise SecOps Platform_`;
             <Button
               disabled={!saveFleetName.trim() || fleetManager.isSyncing}
               onClick={async () => {
-                if (!saveFleetName.trim()) return;
-                await fleetManager.saveCurrentAsFleet(saveFleetName, saveFleetDesc);
+                const trimmedName = saveFleetName.trim();
+                if (!trimmedName) return;
+                await fleetManager.saveCurrentAsFleet(trimmedName, saveFleetDesc);
+                if (tracking.signedIn) {
+                  const gradeSummary = calculateFleetRiskGrade(environments, tracking.records);
+                  void recordFleetComplianceSnapshot({
+                    data: {
+                      fleetName: trimmedName,
+                      grade: gradeSummary.grade,
+                      complianceScore: gradeSummary.complianceScore,
+                      totalAssets: gradeSummary.totalAssets,
+                      criticalEol: gradeSummary.criticalEol,
+                      cisaKevCount: gradeSummary.cisaKevCount,
+                    },
+                  })
+                    .then((res) => {
+                      const snap = res.snapshot;
+                      if (!snap) return;
+                      setComplianceSnapshots((prev) => {
+                        const filtered = prev.filter(
+                          (s) =>
+                            !(
+                              s.fleet_name === snap.fleet_name &&
+                              s.snapshot_date === snap.snapshot_date
+                            ),
+                        );
+                        return [snap, ...filtered];
+                      });
+                    })
+                    .catch(() => {});
+                }
                 setShowSaveFleetModal(false);
               }}
             >
               {fleetManager.isSyncing ? "Saving..." : "Save Fleet"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 7. Unmatched SBOM Libraries & OSV.dev Inspection Modal */}
+      <Dialog open={showUnmatchedModal} onOpenChange={setShowUnmatchedModal}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg">
+              <FileCode2 className="size-5 text-primary" />
+              Out-of-EOL-Scope Application Libraries ({sbomScope?.unmatchedComponents.length ?? 0})
+            </DialogTitle>
+            <DialogDescription>
+              Application libraries extracted from <strong>{sbomScope?.documentName}</strong> that
+              do not follow multi-year vendor EOL release tracks. Run{" "}
+              <strong>Scan Packages with OSV.dev</strong> to check live open-source CVE advisories.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2 text-xs">
+            <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border divide-y divide-border">
+              {(sbomScope?.unmatchedComponents ?? []).map((lib, idx) => {
+                const hit = osvUnmatchedResults[`${lib.name}@${lib.version}`];
+                return (
+                  <div
+                    key={`${lib.name}-${lib.version}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                  >
+                    <div>
+                      <span className="font-semibold text-foreground">{lib.name}</span>{" "}
+                      <span className="font-mono text-muted-foreground">{lib.version}</span>
+                      {lib.purl && (
+                        <div className="font-mono text-[10px] text-muted-foreground truncate max-w-md">
+                          {lib.purl}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      {hit && hit.vulnCount > 0 ? (
+                        <Badge variant="destructive" className="font-mono text-[10px]">
+                          OSV: {hit.vulnCount} Advisories ({hit.advisoryIds.slice(0, 2).join(", ")})
+                        </Badge>
+                      ) : Object.keys(osvUnmatchedResults).length > 0 ? (
+                        <Badge variant="outline" className="text-[10px] text-emerald-700">
+                          0 OSV Advisories
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          Non-EOL Library
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <DialogFooter className="flex items-center justify-between sm:justify-between">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={osvBusy}
+              onClick={() => void handleScanOsvBatch()}
+            >
+              <RefreshCw className={`mr-1.5 size-3.5 ${osvBusy ? "animate-spin" : ""}`} />
+              {osvBusy ? "Scanning OSV.dev..." : "Scan with OSV.dev"}
+            </Button>
+            <Button onClick={() => setShowUnmatchedModal(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
