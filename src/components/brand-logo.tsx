@@ -19,7 +19,13 @@ export function BrandLogo({
   fallbackClassName,
   alt,
 }: BrandLogoProps) {
-  const descriptor = getBrandLogoDescriptor({ name, slug, homepageUrl, vendor, size });
+  const descriptor = getBrandLogoDescriptor({
+    name,
+    size,
+    ...(slug !== undefined ? { slug } : {}),
+    ...(homepageUrl !== undefined ? { homepageUrl } : {}),
+    ...(vendor !== undefined ? { vendor } : {}),
+  });
   const [currentSrc, setCurrentSrc] = useState<string | null>(descriptor.primaryUrl);
   const [hasFailedAll, setHasFailedAll] = useState(false);
 

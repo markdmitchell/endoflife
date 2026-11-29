@@ -401,7 +401,7 @@ export const triggerScheduledSync = createServerFn({ method: "POST" })
 
     const { runScheduledSync } = await import("./sync.server");
     return runScheduledSync({
-      slugs: data?.slugs,
-      maxProducts: data?.maxProducts,
+      ...(data?.slugs !== undefined ? { slugs: data.slugs } : {}),
+      ...(data?.maxProducts !== undefined ? { maxProducts: data.maxProducts } : {}),
     });
   });

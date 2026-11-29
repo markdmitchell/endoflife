@@ -146,7 +146,8 @@ export function generateCycloneDxVex(
         response = ["update"];
       }
 
-      for (const cve of env.threatIntel.topCves) {
+      for (const cve of env.threatIntel.knownExploitedCves) {
+        const severity = cve.cvss >= 9 ? "critical" : cve.cvss >= 7 ? "high" : "medium";
         vulnerabilities.push({
           "bom-ref": `vex-${cve.cveId}-${env.id}`,
           id: cve.cveId,
@@ -156,22 +157,22 @@ export function generateCycloneDxVex(
           },
           ratings: [
             {
-              severity: cve.severity.toLowerCase(),
-              score: cve.cvssScore,
+              severity,
+              score: cve.cvss,
               method: "CVSSv3",
             },
           ],
           description: cve.summary,
           analysis: {
             state: vexState,
-            justification,
+            ...(justification !== undefined ? { justification } : {}),
             response,
             detail,
           },
           affects: [{ ref: compRef }],
-          recommendation: env.target_upgrade_path
-            ? `Upgrade to ${env.target_upgrade_path}`
-            : undefined,
+          ...(env.target_upgrade_path
+            ? { recommendation: `Upgrade to ${env.target_upgrade_path}` }
+            : {}),
         });
       }
     }

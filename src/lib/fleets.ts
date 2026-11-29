@@ -389,7 +389,7 @@ export async function syncFleetToSupabase(
   try {
     // 1. Upsert into dedicated fleets table
     try {
-      await supabase.from("fleets").upsert(
+      await (supabase.from as unknown as (table: string) => any)("fleets").upsert(
         {
           owner_id: ownerId,
           name: fleet.name,
@@ -453,26 +453,31 @@ export async function fetchSupabaseFleets(ownerId: string): Promise<FleetInvento
   try {
     // 1. Try querying dedicated fleets table
     try {
-      const { data: fleetRows, error: fleetErr } = await supabase
-        .from("fleets")
+      const { data: fleetRows, error: fleetErr } = await (
+        supabase.from as unknown as (table: string) => any
+      )("fleets")
         .select("*")
         .eq("owner_id", ownerId)
         .order("updated_at", { ascending: false });
 
       if (!fleetErr && fleetRows && fleetRows.length > 0) {
-        return fleetRows.map((row) => ({
-          id: row.id,
-          name: row.name,
-          description: row.description,
-          environmentTag: row.environment_tag as FleetInventory["environmentTag"],
-          sourceType: (row.source_type as FleetInventory["sourceType"]) || "Custom",
-          isSample: false,
-          createdAt: row.created_at,
-          updatedAt: row.updated_at,
-          environments: (Array.isArray(row.environments)
-            ? row.environments
-            : []) as SbomParsedEnvironment[],
-        }));
+        return (fleetRows as Array<Record<string, unknown>>).map((row): FleetInventory => {
+          const envTag = row["environment_tag"] as FleetInventory["environmentTag"] | null | undefined;
+          const desc = typeof row["description"] === "string" ? row["description"] : undefined;
+          return {
+            id: String(row["id"] ?? ""),
+            name: String(row["name"] ?? ""),
+            ...(desc !== undefined ? { description: desc } : {}),
+            ...(envTag ? { environmentTag: envTag } : {}),
+            sourceType: (row["source_type"] as FleetInventory["sourceType"]) || "Custom",
+            isSample: false,
+            createdAt: String(row["created_at"] ?? ""),
+            updatedAt: String(row["updated_at"] ?? ""),
+            environments: (Array.isArray(row["environments"])
+              ? row["environments"]
+              : []) as SbomParsedEnvironment[],
+          };
+        });
       }
     } catch {
       // Fall through to environment_inventories
@@ -645,7 +650,7 @@ export function updateFleetAssetTarget(
       });
 
       if (updatedAny) {
-        saveLocalFleets(updatedFleets);
+        saveLocalFleets(updatedFleets as FleetInventory[]);
       }
     } catch {
       // ignore
@@ -673,7 +678,7 @@ export function applyFleetTargetOverrides(
       return {
         ...env,
         target_upgrade_path: override.target_upgrade_path,
-        migration_status: override.migration_status,
+        migration_status: override.migration_status as SbomParsedEnvironment["migration_status"],
       };
     }
     return env;

@@ -176,7 +176,10 @@ export function useFleets(
       // 2. Delete from cloud if authenticated
       if (userId) {
         try {
-          await supabase.from("fleets").delete().eq("owner_id", userId).eq("name", target.name);
+          await (supabase.from as unknown as (table: string) => any)("fleets")
+            .delete()
+            .eq("owner_id", userId)
+            .eq("name", target.name);
         } catch {
           // Ignore
         }
@@ -208,7 +211,11 @@ export function useFleets(
       const updated: FleetInventory = {
         ...target,
         name: newName.trim(),
-        description: newDescription !== undefined ? newDescription.trim() : target.description,
+        ...(newDescription !== undefined
+          ? { description: newDescription.trim() }
+          : target.description !== undefined
+            ? { description: target.description }
+            : {}),
         updatedAt: new Date().toISOString(),
       };
       const updatedLocal = saveFleetLocally(updated);

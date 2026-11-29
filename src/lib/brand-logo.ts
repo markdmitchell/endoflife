@@ -216,8 +216,8 @@ export function getBrandLogoDescriptor(options: BrandLogoOptions): BrandLogoDesc
   // 3. Logo.dev public API token
   let logoDevToken = "";
   try {
-    if (typeof import.meta !== "undefined" && import.meta.env?.VITE_LOGODEV_PUBLIC_KEY) {
-      logoDevToken = String(import.meta.env.VITE_LOGODEV_PUBLIC_KEY);
+    if (typeof import.meta !== "undefined" && import.meta.env?.["VITE_LOGODEV_PUBLIC_KEY"]) {
+      logoDevToken = String(import.meta.env["VITE_LOGODEV_PUBLIC_KEY"]);
     }
   } catch {
     // ignore
