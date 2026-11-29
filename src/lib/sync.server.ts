@@ -7,7 +7,13 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import {
+  extractDomainFromUrl,
+  getBrandLogoDescriptor,
+  inferVendorDisplayName,
+} from "@/lib/brand-logo";
 import { resolveCycleStatus } from "@/lib/catalog";
+import { searchLogoDevBrand } from "@/lib/logodev.server";
 import { resolveCanonicalSlug } from "@/lib/seo";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
@@ -177,6 +183,15 @@ export async function runScheduledSync(options?: {
           name?: string;
           label?: string;
           category?: string;
+          links?: {
+            html?: string | null;
+            icon?: string | null;
+            releasePolicy?: string | null;
+          };
+          identifiers?: Array<{
+            type?: string;
+            id?: string;
+          }>;
           releases?: Array<{
             name: string;
             releaseDate?: string | null;
@@ -198,8 +213,58 @@ export async function runScheduledSync(options?: {
         continue;
       }
 
-      // Upsert Product record
+      // Upsert Product record with enriched vendor & homepage URL
       const productName = raw.label || raw.name || canonicalSlug;
+
+      let resolvedHomepage: string | null = null;
+      const localDescriptor = getBrandLogoDescriptor({
+        name: productName,
+        slug: canonicalSlug,
+        logoDevToken: "",
+      });
+      if (localDescriptor.domain) {
+        resolvedHomepage = `https://${localDescriptor.domain}`;
+      } else if (raw.links?.releasePolicy) {
+        const policyDomain = extractDomainFromUrl(raw.links.releasePolicy);
+        if (policyDomain) {
+          resolvedHomepage = `https://${policyDomain}`;
+        }
+      }
+      if (!resolvedHomepage && Array.isArray(raw.identifiers)) {
+        const ghPurl = raw.identifiers.find(
+          (i) => i.type === "purl" && typeof i.id === "string" && i.id.startsWith("pkg:github/"),
+        );
+        if (ghPurl?.id) {
+          const repoPath = ghPurl.id.replace(/^pkg:github\//, "").split("@")[0];
+          if (repoPath) resolvedHomepage = `https://github.com/${repoPath}`;
+        }
+      }
+
+      let resolvedVendor = inferVendorDisplayName(canonicalSlug, productName);
+      if (!resolvedVendor && Array.isArray(raw.identifiers)) {
+        const cpe = raw.identifiers.find(
+          (i) => i.type === "cpe" && typeof i.id === "string" && i.id.startsWith("cpe:2.3:"),
+        );
+        const cpeParts = cpe?.id?.split(":");
+        const cpeVendor = cpeParts?.[3];
+        if (cpeVendor && cpeVendor !== "*" && cpeVendor !== "-") {
+          resolvedVendor = cpeVendor
+            .split("_")
+            .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+            .join(" ");
+        }
+      }
+
+      if (!resolvedHomepage) {
+        const brandSearch = await searchLogoDevBrand(resolvedVendor || productName, fetchFn);
+        if (brandSearch.found && brandSearch.domain) {
+          resolvedHomepage = `https://${brandSearch.domain}`;
+          if (!resolvedVendor && brandSearch.name) {
+            resolvedVendor = brandSearch.name;
+          }
+        }
+      }
+
       const { data: product, error: prodErr } = await db
         .from("products")
         .upsert(
@@ -207,7 +272,8 @@ export async function runScheduledSync(options?: {
             slug: canonicalSlug,
             name: productName,
             category: raw.category || "software",
-            vendor: "Community",
+            vendor: resolvedVendor || "Community",
+            ...(resolvedHomepage ? { homepage_url: resolvedHomepage } : {}),
             source_id: source?.id ?? null,
             updated_at: new Date().toISOString(),
           },

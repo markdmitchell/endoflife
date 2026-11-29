@@ -4,6 +4,24 @@ All notable changes to **[endoflife.tech](https://endoflife.tech)** are document
 
 ---
 
+## [v1.5.1]: November 28, 2026
+
+### 🎨 Catalog-Wide Brand Logo Augmentation & Logo.dev Search Intelligence
+
+- **Expanded Brand & Vendor Prefix Engine (`src/lib/brand-logo.ts`)**:
+  - Expanded domain and Simple Icons registries to 280+ enterprise, cloud, hardware, OS, and open-source vendors.
+  - Added multi-stage candidate key tokenization (`buildCandidateKeys`) resolving compound vendor-prefixed slugs (`microsoft-*`, `cisco-*`, `ibm-*`, `apache-*`, `hp-*`, `sun-*`, `redhat-*`, `symantec-*`, `apple-*`, `oracle-*`, `adobe-*`, `vmware-*`, `amazon-*`) and stripping legal suffixes (`Corporation`, `Inc.`, `SE`, `Foundation`).
+  - Added GitHub repository owner avatar extraction (`extractGitHubOwnerAvatar`) and documentation subdomain stripping (`extractDomainFromUrl`).
+  - Configured live **Logo.dev CDN** (`VITE_LOGODEV_PUBLIC_KEY`) with Brand-Name fallback (`img.logo.dev/name/...`) and eliminated unauthenticated `img.logo.dev` calls when running keyless.
+- **Server-Only Brand Search Proxy (`src/lib/logodev.server.ts`, `/api/v1/brands/resolve`)**:
+  - Added edge-cached server endpoint resolving unmapped long-tail vendor names (including M&A parent mappings such as Ipswitch -> Progress Software) via `https://api.logo.dev/search` using `LOGODEV_SECRET_KEY` strictly on the server.
+- **Zero-Flicker Multi-Step `<BrandLogo />` Cache (`src/components/brand-logo.tsx`)**:
+  - Upgraded `<BrandLogo />` to walk an ordered URL waterfall with session-wide positive/negative caching and deduplicated last-mile `/api/v1/brands/resolve` lookups.
+- **Automated Sync Vendor & Homepage Enrichment (`src/lib/sync.server.ts`)**:
+  - Enriched `runScheduledSync` to populate `homepage_url` and `vendor` from upstream `releasePolicy` links, GitHub PURLs, CPE 2.3 vendor fields, and Logo.dev Search instead of overwriting `vendor` with `"Community"`.
+
+---
+
 ## [v1.5.0]: November 28, 2026
 
 ### 🛡️ CI/CD Quality Gate, Predictive EOL Cadence Engine & Cloud/CMDB Connectors

@@ -9,6 +9,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "v1.5.1",
+    badge: "Logo Coverage & Brand Search",
+    releaseDate: "November 28, 2026",
+    title: "Catalog-Wide Brand Logo Augmentation & Logo.dev Search Intelligence",
+    tagline:
+      "Expanded vendor & product logo resolution across 280+ ecosystems, live Logo.dev CDN & server Brand Search API integration, session URL caching, and sync domain enrichment.",
+    highlights: [
+      "280+ Vendor & Prefix Registry: Added compound slug tokenization (`microsoft-*`, `cisco-*`, `ibm-*`, `apache-*`, `vmware-*`, `amazon-*`) and corporate suffix normalization (`Corporation`, `Inc.`, `SE`, `Broadcom / VMware`).",
+      "Authenticated Logo.dev CDN & Brand Search API: Enabled live Logo.dev publishable CDN resolution, Brand-Name lookup, and a server-only `/api/v1/brands/resolve` endpoint powered by Logo.dev Search.",
+      "Multi-URL Waterfall & Zero-Flicker Session Cache: Upgraded `<BrandLogo />` to walk ordered candidate queues (Logo.dev -> Simple Icons -> GitHub Org Avatar -> Domain Favicon -> Monogram) with in-memory negative/positive caching.",
+      "Upstream Sync Enrichment: Updated `runScheduledSync` to populate `homepage_url` and canonical `vendor` names from upstream metadata, CPE identifiers, and Logo.dev Search.",
+    ],
+  },
+  {
     version: "v1.5.0",
     badge: "DevSecOps Gates, Predictive AI & Cloud Sync",
     releaseDate: "November 28, 2026",

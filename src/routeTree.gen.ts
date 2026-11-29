@@ -26,6 +26,7 @@ import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiSyncCronRouteImport } from './routes/api/sync/cron'
 import { Route as ApiV1AuditRouteImport } from './routes/api/v1/audit'
 import { Route as ApiPublicJobsEolAlertsRouteImport } from './routes/api/public/jobs/eol-alerts'
+import { Route as ApiV1BrandsResolveRouteImport } from './routes/api/v1/brands/resolve'
 import { Route as ApiV1FleetsIngestRouteImport } from './routes/api/v1/fleets/ingest'
 import { Route as ApiV1ProductsIndexRouteImport } from './routes/api/v1/products/index'
 import { Route as ApiV1ProductsSlugRouteImport } from './routes/api/v1/products/$slug'
@@ -115,6 +116,11 @@ const ApiPublicJobsEolAlertsRoute = ApiPublicJobsEolAlertsRouteImport.update({
   path: '/api/public/jobs/eol-alerts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1BrandsResolveRoute = ApiV1BrandsResolveRouteImport.update({
+  id: '/api/v1/brands/resolve',
+  path: '/api/v1/brands/resolve',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1FleetsIngestRoute = ApiV1FleetsIngestRouteImport.update({
   id: '/api/v1/fleets/ingest',
   path: '/api/v1/fleets/ingest',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/api/sync/cron': typeof ApiSyncCronRoute
   '/api/v1/audit': typeof ApiV1AuditRoute
   '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
+  '/api/v1/brands/resolve': typeof ApiV1BrandsResolveRoute
   '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   '/api/sync/cron': typeof ApiSyncCronRoute
   '/api/v1/audit': typeof ApiV1AuditRoute
   '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
+  '/api/v1/brands/resolve': typeof ApiV1BrandsResolveRoute
   '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/products': typeof ApiV1ProductsIndexRoute
@@ -194,6 +202,7 @@ export interface FileRoutesById {
   '/api/sync/cron': typeof ApiSyncCronRoute
   '/api/v1/audit': typeof ApiV1AuditRoute
   '/api/public/jobs/eol-alerts': typeof ApiPublicJobsEolAlertsRoute
+  '/api/v1/brands/resolve': typeof ApiV1BrandsResolveRoute
   '/api/v1/fleets/ingest': typeof ApiV1FleetsIngestRoute
   '/api/v1/products/$slug': typeof ApiV1ProductsSlugRoute
   '/api/v1/products/': typeof ApiV1ProductsIndexRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/api/sync/cron'
     | '/api/v1/audit'
     | '/api/public/jobs/eol-alerts'
+    | '/api/v1/brands/resolve'
     | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
     | '/api/v1/products/'
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/api/sync/cron'
     | '/api/v1/audit'
     | '/api/public/jobs/eol-alerts'
+    | '/api/v1/brands/resolve'
     | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
     | '/api/v1/products'
@@ -262,6 +273,7 @@ export interface FileRouteTypes {
     | '/api/sync/cron'
     | '/api/v1/audit'
     | '/api/public/jobs/eol-alerts'
+    | '/api/v1/brands/resolve'
     | '/api/v1/fleets/ingest'
     | '/api/v1/products/$slug'
     | '/api/v1/products/'
@@ -285,6 +297,7 @@ export interface RootRouteChildren {
   ApiSyncCronRoute: typeof ApiSyncCronRoute
   ApiV1AuditRoute: typeof ApiV1AuditRoute
   ApiPublicJobsEolAlertsRoute: typeof ApiPublicJobsEolAlertsRoute
+  ApiV1BrandsResolveRoute: typeof ApiV1BrandsResolveRoute
   ApiV1FleetsIngestRoute: typeof ApiV1FleetsIngestRoute
   ApiV1ProductsSlugRoute: typeof ApiV1ProductsSlugRoute
   ApiV1ProductsIndexRoute: typeof ApiV1ProductsIndexRoute
@@ -411,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsEolAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/brands/resolve': {
+      id: '/api/v1/brands/resolve'
+      path: '/api/v1/brands/resolve'
+      fullPath: '/api/v1/brands/resolve'
+      preLoaderRoute: typeof ApiV1BrandsResolveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/fleets/ingest': {
       id: '/api/v1/fleets/ingest'
       path: '/api/v1/fleets/ingest'
@@ -453,6 +473,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSyncCronRoute: ApiSyncCronRoute,
   ApiV1AuditRoute: ApiV1AuditRoute,
   ApiPublicJobsEolAlertsRoute: ApiPublicJobsEolAlertsRoute,
+  ApiV1BrandsResolveRoute: ApiV1BrandsResolveRoute,
   ApiV1FleetsIngestRoute: ApiV1FleetsIngestRoute,
   ApiV1ProductsSlugRoute: ApiV1ProductsSlugRoute,
   ApiV1ProductsIndexRoute: ApiV1ProductsIndexRoute,
